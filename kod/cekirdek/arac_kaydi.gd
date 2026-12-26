@@ -1,0 +1,112 @@
+class_name AracKaydi
+extends RefCounted
+## Tek bir hurda aracin durumu: hangi parcalar uzerinde, ne kadar saglam, sivisi bosaldi mi.
+## 3B gorunumden habersizdir.
+
+var tur: String
+var renk: Color
+var istenen: int
+var taban: int
+## kimlik -> {tur, durum, eksik, sokuldu, ilerleme}
+var parcalar: Dictionary = {}
+## ad -> {litre, bosaldi, ilerleme}
+var sivilar: Dictionary = {}
+
+
+static func uret(arac_turu: String, zar: RandomNumberGenerator, en_fazla_fiyat: int = -1) -> AracKaydi:
+	var tanim: Dictionary = Veri.araclar()[arac_turu]
+	var durum_ayari: Dictionary = Veri.ekonomi()["parca_durumu"]
+	var pazarlik: Dictionary = Veri.ekonomi()["pazarlik"]
+	var k := AracKaydi.new()
+	k.tur = arac_turu
+	k.renk = Color.html(tanim["renkler"][zar.randi() % tanim["renkler"].size()])
+	# Aracin genel hali parcalara da yansir: iyi aracta parcalar da genelde iyidir.
+	var genel := zar.randf()
+	for kimlik: String in tanim["parcalar"]:
+		var oran := clampf(lerpf(zar.randf(), genel, 0.5), 0.0, 1.0)
+		k.parcalar[kimlik] = {
+			"tur": tanim["parcalar"][kimlik]["tur"],
+			"durum": lerpf(durum_ayari["en_dusuk"], durum_ayari["en_yuksek"], oran),
+			"eksik": zar.randf() < float(durum_ayari["eksik_olma_ihtimali"]),
+			"sokuldu": false,
+			"ilerleme": 0.0,
+		}
+	for ad: String in tanim["sivilar"]:
+		var aralik: Array = tanim["sivilar"][ad]
+		k.sivilar[ad] = {
+			"litre": snappedf(zar.randf_range(aralik[0], aralik[1]), 0.5),
+			"bosaldi": false,
+			"ilerleme": 0.0,
+		}
+	var fiyat := tanim["istenen_fiyat"] as Array
+	var carpan := clampf(lerpf(zar.randf(), genel, 0.6), 0.0, 1.0)
+	k.istenen = int(snappedf(lerpf(fiyat[0], fiyat[1], carpan), 50))
+	if en_fazla_fiyat >= 0:
+		k.istenen = mini(k.istenen, int(floorf(en_fazla_fiyat / 50.0) * 50))
+	k.taban = int(k.istenen * zar.randf_range(pazarlik["saticinin_tabani_en_az"], pazarlik["saticinin_tabani_en_cok"]))
+	return k
+
+
+func tanim() -> Dictionary:
+	return Veri.araclar()[tur]
+
+
+func uzerinde_mi(kimlik: String) -> bool:
+	var p: Dictionary = parcalar[kimlik]
+	return not p["eksik"] and not p["sokuldu"]
+
+
+## Parca su an sokulebilir mi: uzerinde olmali ve onundeki parcalar cikmis olmali.
+func sokulebilir_mi(kimlik: String) -> bool:
+	if not uzerinde_mi(kimlik):
+		return false
+	for onceki: String in tanim()["parcalar"][kimlik]["once"]:
+		if uzerinde_mi(onceki):
+			return false
+	return true
+
+
+func sokulebilirler() -> Array[String]:
+	var liste: Array[String] = []
+	for kimlik: String in parcalar:
+		if sokulebilir_mi(kimlik):
+			liste.append(kimlik)
+	return liste
+
+
+func parca_degeri(kimlik: String) -> int:
+	var p: Dictionary = parcalar[kimlik]
+	return int(snappedf(float(Veri.parcalar()[p["tur"]]["deger"]) * float(p["durum"]), 10))
+
+
+func kalan_parca_degeri() -> int:
+	var toplam := 0
+	for kimlik: String in parcalar:
+		if uzerinde_mi(kimlik):
+			toplam += parca_degeri(kimlik)
+	return toplam
+
+
+func kalan_parca_sayisi() -> int:
+	var n := 0
+	for kimlik: String in parcalar:
+		if uzerinde_mi(kimlik):
+			n += 1
+	return n
+
+
+## Preslenince cikacak agirlik: govde + uzerinde kalan parcalar.
+func kalan_kg() -> float:
+	var kg := float(tanim()["govde_kg"])
+	for kimlik: String in parcalar:
+		if uzerinde_mi(kimlik):
+			kg += float(Veri.parcalar()[parcalar[kimlik]["tur"]]["kg"])
+	return kg
+
+
+func dolu_sivilar() -> Array[String]:
+	var liste: Array[String] = []
+	for ad: String in sivilar:
+		if not sivilar[ad]["bosaldi"]:
+			liste.append(ad)
+	return liste

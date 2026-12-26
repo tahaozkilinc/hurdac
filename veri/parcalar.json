@@ -1,0 +1,15 @@
+{
+	"kaput": { "ad": "PARCA_KAPUT", "deger": 1100, "kg": 16, "sure_sn": 1.8, "civata": 4 },
+	"bagaj": { "ad": "PARCA_BAGAJ", "deger": 900, "kg": 14, "sure_sn": 1.8, "civata": 4 },
+	"on_kapi": { "ad": "PARCA_ON_KAPI", "deger": 900, "kg": 24, "sure_sn": 2.2, "civata": 4 },
+	"arka_kapi": { "ad": "PARCA_ARKA_KAPI", "deger": 800, "kg": 22, "sure_sn": 2.2, "civata": 4 },
+	"teker": { "ad": "PARCA_TEKER", "deger": 450, "kg": 16, "sure_sn": 1.4, "civata": 5 },
+	"on_tampon": { "ad": "PARCA_ON_TAMPON", "deger": 650, "kg": 6, "sure_sn": 1.6, "civata": 4 },
+	"arka_tampon": { "ad": "PARCA_ARKA_TAMPON", "deger": 600, "kg": 6, "sure_sn": 1.6, "civata": 4 },
+	"farlar": { "ad": "PARCA_FARLAR", "deger": 1500, "kg": 4, "sure_sn": 1.8, "civata": 4 },
+	"aku": { "ad": "PARCA_AKU", "deger": 950, "kg": 14, "sure_sn": 1.2, "civata": 2 },
+	"radyator": { "ad": "PARCA_RADYATOR", "deger": 1000, "kg": 6, "sure_sn": 1.8, "civata": 4 },
+	"motor": { "ad": "PARCA_MOTOR", "deger": 5200, "kg": 130, "sure_sn": 5.0, "civata": 6 },
+	"koltuklar": { "ad": "PARCA_KOLTUKLAR", "deger": 1400, "kg": 40, "sure_sn": 2.6, "civata": 6 },
+	"katalizor": { "ad": "PARCA_KATALIZOR", "deger": 3200, "kg": 5, "sure_sn": 2.8, "civata": 4 }
+}

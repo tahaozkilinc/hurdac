@@ -1,0 +1,33 @@
+{
+	"binek": {
+		"ad": "ARAC_BINEK",
+		"govde_kg": 620,
+		"istenen_fiyat": [8000, 11500],
+		"renkler": ["#b8433a", "#3f6f9e", "#d9a13b", "#5d8a5a", "#cfcabd", "#7b5a8c", "#4b9a97", "#c96f3a"],
+		"sivilar": {
+			"yakit": [3, 16],
+			"yag": [3, 5],
+			"antifriz": [3, 6]
+		},
+		"parcalar": {
+			"kaput": { "tur": "kaput", "once": [] },
+			"bagaj": { "tur": "bagaj", "once": [] },
+			"kapi_on_sol": { "tur": "on_kapi", "once": [] },
+			"kapi_on_sag": { "tur": "on_kapi", "once": [] },
+			"kapi_arka_sol": { "tur": "arka_kapi", "once": [] },
+			"kapi_arka_sag": { "tur": "arka_kapi", "once": [] },
+			"teker_on_sol": { "tur": "teker", "once": [] },
+			"teker_on_sag": { "tur": "teker", "once": [] },
+			"teker_arka_sol": { "tur": "teker", "once": [] },
+			"teker_arka_sag": { "tur": "teker", "once": [] },
+			"on_tampon": { "tur": "on_tampon", "once": [] },
+			"arka_tampon": { "tur": "arka_tampon", "once": [] },
+			"farlar": { "tur": "farlar", "once": ["on_tampon"] },
+			"aku": { "tur": "aku", "once": ["kaput"] },
+			"radyator": { "tur": "radyator", "once": ["kaput"] },
+			"motor": { "tur": "motor", "once": ["kaput", "aku", "radyator"] },
+			"koltuklar": { "tur": "koltuklar", "once": ["kapi_on_sol"] },
+			"katalizor": { "tur": "katalizor", "once": ["teker_on_sol"] }
+		}
+	}
+}

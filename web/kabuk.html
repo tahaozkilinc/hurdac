@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Hurda Ustası</title>
+<meta name="claude:search" content="Hurda Ustası: Türkçe, 3D low-poly hurdalık işletme oyununun 1. aşama deneme sürümü. Oyuncu hurda aracı pazarlıkla alır, sıvılarını boşaltır, basılı tutarak parçalarını söker, gövdeyi presler ve satar. Dikey ekran, tek parmak, izometrik görünüm; scrapyard tycoon, idle simulation game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+html,body{margin:0;height:100%;background:#1c212b;color:#f7f7f2;overflow:hidden;touch-action:none;font:600 17px/1.5 system-ui,sans-serif}
+#canvas{display:block;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#acilis{position:fixed;inset:0;display:grid;place-content:center;gap:22px;justify-items:center;text-align:center;background:linear-gradient(#ffcd42,#eda224);color:#241f18}
+#acilis h1{margin:0;font-size:44px;line-height:1.05;font-weight:800}
+#acilis p{margin:0;max-width:300px}
+#cubuk{width:min(280px,70vw);height:18px;border-radius:9px;background:#24201a33;overflow:hidden}
+#dolu{height:100%;width:0;background:#241f18;border-radius:9px}
+</style>
+</head>
+<body>
+<canvas id="canvas">Bu tarayıcı oyunu açamıyor.</canvas>
+<div id="acilis"><h1>Hurda Ustası</h1><div id="cubuk"><div id="dolu"></div></div><p id="durum">Yükleniyor</p></div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+const durum = document.getElementById('durum'), dolu = document.getElementById('dolu'), acilis = document.getElementById('acilis');
+const hata = m => { acilis.style.display = 'grid'; durum.textContent = m; };
+// Motor dosyasi gzip ile sikistirilmis durur (indirme 40 MB yerine yaklasik 10 MB); yuklerken acilir.
+const asilFetch = window.fetch.bind(window);
+window.fetch = async (adres, ayar) => {
+	if (!String(adres.url || adres).split('?')[0].endsWith('.wasm')) return asilFetch(adres, ayar);
+	const y = await asilFetch('index.wasm.bin');
+	if (!y.ok) return y;
+	return new Response(y.body.pipeThrough(new DecompressionStream('gzip')), { status: 200, headers: { 'content-type': 'application/wasm' } });
+};
+const ayarlar = $GODOT_CONFIG;
+const eksik = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (!('DecompressionStream' in window) || eksik.length) {
+	hata('Tarayıcın bu oyun için eski. Güncelleyip yeniden dene. ' + eksik.join(', '));
+} else {
+	new Engine(ayarlar).startGame({ onProgress: (simdi, toplam) => {
+		if (toplam > 0) dolu.style.width = Math.min(100, 100 * simdi / toplam) + '%';
+	} }).then(() => acilis.remove(), e => hata('Oyun açılamadı: ' + (e && e.message || e)));
+}
+}
+</script>
+</body>
+</html>

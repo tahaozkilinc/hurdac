@@ -1,0 +1,263 @@
+class_name MakineModeli
+extends RefCounted
+## Pres, vagonet, raf, variller, motor vinci, kamyonlar ve balya modelleri.
+
+const SARI := Color(0.95, 0.70, 0.16)
+const SIYAH := Color(0.14, 0.14, 0.15)
+const CELIK := Color(0.66, 0.68, 0.70)
+const KOYU := Color(0.30, 0.32, 0.35)
+const PRES_RENGI := Color(0.27, 0.45, 0.52)
+
+
+static func _serit(k: Kalip, a: Vector3, b: Vector3, yukseklik: float, disari: Vector3) -> void:
+	# Sari siyah ikaz seridi
+	var n := int(a.distance_to(b) / 0.22)
+	var d := (b - a) / n
+	var u := Vector3(0, yukseklik, 0)
+	for i in n:
+		var renk := SARI if i % 2 == 0 else SIYAH
+		k.dortgen(a + d * i, a + d * (i + 1), a + d * (i + 1) + u, a + d * i + u, renk, disari)
+
+
+static func pres_govde() -> Kalip:
+	var k := Kalip.new()
+	k.kutu(Vector3(0, 0.06, 0), Vector3(3.6, 0.10, 5.6), KOYU)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			k.kutu(Vector3(sx * 1.62, 1.75, sz * 2.45), Vector3(0.30, 3.4, 0.30), PRES_RENGI, 0.04)
+			k.kutu(Vector3(sx * 1.62, 0.18, sz * 2.45), Vector3(0.52, 0.20, 0.52), KOYU, 0.03)
+		k.kutu(Vector3(sx * 1.62, 3.35, 0), Vector3(0.34, 0.40, 5.2), PRES_RENGI, 0.04)
+	for sz: float in [-1.0, 1.0]:
+		k.kutu(Vector3(0, 3.35, sz * 2.45), Vector3(3.5, 0.46, 0.36), PRES_RENGI, 0.04)
+	k.kutu(Vector3(0, 3.45, 0), Vector3(3.0, 0.34, 0.9), Kalip.acik(PRES_RENGI, -0.1), 0.04)
+	_serit(k, Vector3(-1.75, 3.14, 2.635), Vector3(1.75, 3.14, 2.635), 0.16, Vector3(0, 0, 1))
+	# Dikey silindirler
+	for sz: float in [-1.0, 1.0]:
+		k.kutu(Vector3(0, 3.45, sz * 1.3), Vector3(3.1, 0.24, 0.5), Kalip.acik(PRES_RENGI, -0.1), 0.03)
+		k.silindir(Vector3(0, 3.1, sz * 1.3), Vector3(0, 4.45, sz * 1.3), 0.24, 0.24, 12, SARI)
+		k.silindir(Vector3(0, 4.45, sz * 1.3), Vector3(0, 4.58, sz * 1.3), 0.28, 0.28, 12, KOYU)
+	# Yan silindirler
+	for sz: float in [-1.0, 1.0]:
+		k.silindir(Vector3(1.55, 0.80, sz * 0.7), Vector3(2.75, 0.80, sz * 0.7), 0.15, 0.15, 10, SARI, KOYU)
+	k.kutu(Vector3(2.2, 0.40, 0), Vector3(1.1, 0.75, 2.2), KOYU, 0.05)
+	# Guc unitesi
+	k.kutu(Vector3(2.75, 0.75, 2.05), Vector3(1.0, 1.3, 1.1), Color(0.78, 0.36, 0.20), 0.05)
+	for i in 5:
+		k.kutu(Vector3(2.75, 0.45 + i * 0.13, 2.61), Vector3(0.70, 0.05, 0.03), SIYAH)
+	k.silindir(Vector3(3.0, 1.4, 1.8), Vector3(3.0, 1.95, 1.8), 0.06, 0.06, 8, KOYU)
+	k.cubuk(Vector3(2.5, 1.40, 1.8), Vector3(1.75, 2.9, 1.9), 0.07, SIYAH)
+	return k
+
+
+## Yukaridan inen plaka; orijini alt yuzunun ortasidir.
+static func pres_plaka() -> Kalip:
+	var k := Kalip.new()
+	k.kutu(Vector3(0, 0.14, 0), Vector3(2.45, 0.28, 4.55), Color(0.50, 0.52, 0.54), 0.03)
+	_serit(k, Vector3(-1.225, 0.04, 2.285), Vector3(1.225, 0.04, 2.285), 0.20, Vector3(0, 0, 1))
+	_serit(k, Vector3(1.235, 0.04, 2.25), Vector3(1.235, 0.04, -2.25), 0.20, Vector3(1, 0, 0))
+	for sz: float in [-1.0, 1.0]:
+		k.silindir(Vector3(0, 0.28, sz * 1.3), Vector3(0, 2.3, sz * 1.3), 0.13, 0.13, 10, CELIK)
+	for sx: float in [-1.0, 1.0]:
+		k.kutu(Vector3(sx * 0.7, 0.34, 0), Vector3(0.20, 0.14, 4.0), KOYU)
+	return k
+
+
+## Yan duvar: ic yuzu orijinde, disariya (+X) uzanir.
+static func pres_yan_duvar(silindirli: bool) -> Kalip:
+	var k := Kalip.new()
+	k.kutu(Vector3(0.09, 0.37, 0), Vector3(0.18, 0.74, 4.3), Color(0.46, 0.48, 0.50), 0.03)
+	if silindirli:
+		for sz: float in [-1.0, 1.0]:
+			k.silindir(Vector3(0.18, 0.48, sz * 0.7), Vector3(1.4, 0.48, sz * 0.7), 0.08, 0.08, 10, CELIK)
+	return k
+
+
+## On/arka kapak: ic yuzu orijinde, disariya (+Z) uzanir.
+static func pres_kapak() -> Kalip:
+	var k := Kalip.new()
+	k.kutu(Vector3(0, 0.40, 0.09), Vector3(1.05, 0.80, 0.18), Color(0.46, 0.48, 0.50), 0.03)
+	_serit(k, Vector3(-0.52, 0.55, 0.185), Vector3(0.52, 0.55, 0.185), 0.16, Vector3(0, 0, 1))
+	return k
+
+
+static func ruloban() -> Kalip:
+	var k := Kalip.new()
+	for s: float in [-1.0, 1.0]:
+		k.kutu(Vector3(-2.72, 0.22, s * 0.85), Vector3(1.9, 0.16, 0.08), SARI)
+		for x: float in [-3.5, -1.95]:
+			k.kutu(Vector3(x, 0.08, s * 0.85), Vector3(0.1, 0.16, 0.1), KOYU)
+	for i in 8:
+		k.silindir(Vector3(-1.9 - i * 0.235, 0.25, -0.82), Vector3(-1.9 - i * 0.235, 0.25, 0.82), 0.065, 0.065, 8, CELIK)
+	return k
+
+
+static func vagonet() -> Kalip:
+	var k := Kalip.new()
+	for s: float in [-1.0, 1.0]:
+		k.kutu(Vector3(s * 0.52, 0.22, 0), Vector3(0.14, 0.12, 4.5), Color(0.72, 0.38, 0.18), 0.02)
+		for z: float in [-1.7, 1.7]:
+			k.silindir(Vector3(s * 0.56, 0.17, z), Vector3(s * 0.68, 0.17, z), 0.12, 0.12, 10, KOYU, CELIK)
+			k.kutu(Vector3(s * 0.40, 0.42, z * 0.28), Vector3(0.20, 0.36, 0.20), SARI, 0.02)
+	for z: float in [-2.2, -0.72, 0.72, 2.2]:
+		k.kutu(Vector3(0, 0.22, z), Vector3(1.1, 0.10, 0.14), Color(0.62, 0.32, 0.16))
+	return k
+
+
+static func raf() -> Kalip:
+	var k := Kalip.new()
+	var mavi := Color(0.22, 0.38, 0.56)
+	var turuncu := Color(0.88, 0.46, 0.16)
+	for i in 5:
+		var z := -4.0 + i * 2.0
+		for x: float in [-0.5, 0.5]:
+			k.kutu(Vector3(x, 1.45, z), Vector3(0.09, 2.9, 0.09), mavi)
+		k.cubuk(Vector3(-0.5, 0.5, z), Vector3(0.5, 1.5, z), 0.04, mavi)
+		k.cubuk(Vector3(0.5, 1.5, z), Vector3(-0.5, 2.5, z), 0.04, mavi)
+	for kat in 3:
+		var y := 0.30 + kat * 0.95
+		for x: float in [-0.5, 0.5]:
+			k.kutu(Vector3(x, y, 0), Vector3(0.06, 0.12, 8.0), turuncu)
+		k.kutu(Vector3(0, y + 0.05, 0), Vector3(0.92, 0.04, 7.9), Color(0.70, 0.58, 0.42))
+	return k
+
+
+static func varil(renk: Color) -> Kalip:
+	var k := Kalip.new()
+	var g := Color(0.28, 0.36, 0.44)
+	k.silindir(Vector3.ZERO, Vector3(0, 0.90, 0), 0.30, 0.30, 14, g, Kalip.acik(g, -0.1))
+	for y: float in [0.02, 0.30, 0.60, 0.86]:
+		k.silindir(Vector3(0, y, 0), Vector3(0, y + 0.04, 0), 0.32, 0.32, 14, Kalip.acik(g, 0.12))
+	k.silindir(Vector3(0, 0.36, 0), Vector3(0, 0.56, 0), 0.308, 0.308, 14, renk)
+	k.silindir(Vector3(0.14, 0.90, 0), Vector3(0.14, 0.95, 0), 0.05, 0.05, 8, renk)
+	return k
+
+
+static func tava() -> Kalip:
+	var k := Kalip.new()
+	for i in 10:
+		var a0 := TAU * i / 10.0
+		var a1 := TAU * (i + 1) / 10.0
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		k.cift_dortgen(d0 * 0.24, d1 * 0.24, d1 * 0.30 + Vector3(0, 0.13, 0), d0 * 0.30 + Vector3(0, 0.13, 0), KOYU)
+	k.silindir(Vector3(0, 0, 0), Vector3(0, 0.015, 0), 0.24, 0.24, 10, KOYU)
+	return k
+
+
+## Tekerlekli motor vinci; kolu -Z yonune uzanir, kancasi (0, y, -1.75) civarindadir.
+static func motor_vinci() -> Kalip:
+	var k := Kalip.new()
+	var kirmizi := Color(0.80, 0.24, 0.16)
+	for s: float in [-1.0, 1.0]:
+		k.cubuk(Vector3(s * 0.35, 0.12, 0.25), Vector3(s * 0.62, 0.12, -1.2), 0.10, kirmizi)
+		k.silindir(Vector3(s * 0.62 - 0.04, 0.06, -1.2), Vector3(s * 0.62 + 0.04, 0.06, -1.2), 0.06, 0.06, 8, SIYAH)
+		k.silindir(Vector3(s * 0.35 - 0.04, 0.06, 0.25), Vector3(s * 0.35 + 0.04, 0.06, 0.25), 0.06, 0.06, 8, SIYAH)
+	k.kutu(Vector3(0, 0.14, 0.2), Vector3(0.85, 0.10, 0.12), kirmizi)
+	k.kutu(Vector3(0, 1.05, 0.2), Vector3(0.13, 1.9, 0.13), kirmizi)
+	k.cubuk(Vector3(0, 1.98, 0.3), Vector3(0, 2.35, -1.80), 0.12, kirmizi)
+	k.silindir(Vector3(0, 0.95, 0.12), Vector3(0, 1.6, -0.28), 0.06, 0.06, 8, SIYAH)
+	k.silindir(Vector3(0, 1.5, -0.22), Vector3(0, 2.08, -0.55), 0.035, 0.035, 8, CELIK)
+	k.cubuk(Vector3(-0.3, 1.2, 0.34), Vector3(0.3, 1.2, 0.34), 0.05, SIYAH)
+	return k
+
+
+static func _kamyon_tekeri(k: Kalip, x: float, z: float) -> void:
+	var s := signf(x)
+	var m := Vector3(x, 0.46, z)
+	k.silindir(m - Vector3(s * 0.17, 0, 0), m + Vector3(s * 0.12, 0, 0), 0.46, 0.46, 14, AracModeli.LASTIK)
+	k.silindir(m + Vector3(s * 0.12, 0, 0), m + Vector3(s * 0.17, 0, 0), 0.46, 0.40, 14, Kalip.acik(AracModeli.LASTIK, 0.08))
+	k.silindir(m + Vector3(s * 0.15, 0, 0), m + Vector3(s * 0.185, 0, 0), 0.27, 0.22, 10, Color(0.78, 0.76, 0.70), Color(0.50, 0.50, 0.50))
+	k.silindir(m + Vector3(s * 0.17, 0, 0), m + Vector3(s * 0.23, 0, 0), 0.09, 0.07, 8, KOYU)
+
+
+## Sasi ve kabin. Orijin arka ucun yerdeki izdusumu, on taraf +Z.
+static func kamyon(renk: Color) -> Kalip:
+	var k := Kalip.new()
+	var koyu := Kalip.acik(renk, -0.18)
+	for s: float in [-1.0, 1.0]:
+		k.kutu(Vector3(s * 0.45, 0.68, 3.1), Vector3(0.14, 0.20, 6.0), KOYU)
+		_kamyon_tekeri(k, s * 0.88, 1.35)
+		_kamyon_tekeri(k, s * 0.90, 5.55)
+	k.silindir(Vector3(-0.8, 0.46, 1.35), Vector3(0.8, 0.46, 1.35), 0.09, 0.09, 8, KOYU)
+	# Kabin: yandan gorunusu eski usul burunlu kamyon
+	k.levha(PackedVector2Array([Vector2(4.75, 0.70), Vector2(6.60, 0.70), Vector2(6.62, 1.32), Vector2(6.50, 1.46), Vector2(5.92, 1.52), Vector2(5.62, 2.30), Vector2(5.45, 2.38), Vector2(4.80, 2.38), Vector2(4.75, 2.30)]), 0, -0.90, 0.90, renk)
+	for s: float in [-1.0, 1.0]:
+		k.levha(PackedVector2Array([Vector2(4.98, 1.50), Vector2(5.80, 1.50), Vector2(5.55, 2.18), Vector2(4.98, 2.18)]), 0, s * 0.88, s * 0.915, Color(0.42, 0.60, 0.68))
+		k.levha(PackedVector2Array([Vector2(4.98, 0.86), Vector2(5.80, 0.86), Vector2(5.80, 1.42), Vector2(4.98, 1.42)]), 0, s * 0.88, s * 0.92, koyu, 0.02)
+		k.kutu(Vector3(s * 0.94, 1.30, 5.10), Vector3(0.03, 0.04, 0.16), CELIK)
+		# Camurluk
+		k.levha(PackedVector2Array([Vector2(4.98, 0.72), Vector2(5.10, 1.00), Vector2(5.55, 1.14), Vector2(6.00, 1.00), Vector2(6.12, 0.72), Vector2(6.25, 0.72), Vector2(6.10, 1.10), Vector2(5.55, 1.26), Vector2(5.00, 1.10), Vector2(4.86, 0.72)]), 0, s * 0.80, s * 1.10, koyu)
+		k.silindir(Vector3(s * 0.62, 1.04, 6.60), Vector3(s * 0.62, 1.04, 6.68), 0.14, 0.12, 12, CELIK, Color(1.0, 0.97, 0.82))
+		k.kutu(Vector3(s * 1.05, 1.72, 5.85), Vector3(0.18, 0.30, 0.06), SIYAH, 0.02)
+		k.cubuk(Vector3(s * 0.9, 1.62, 5.82), Vector3(s * 1.0, 1.68, 5.84), 0.03, SIYAH)
+		k.kutu(Vector3(s * 0.75, 0.80, 0.02), Vector3(0.22, 0.12, 0.05), Color(0.78, 0.14, 0.10))
+	k.dortgen(Vector3(-0.78, 1.56, 5.93), Vector3(0.78, 1.56, 5.93), Vector3(0.74, 2.22, 5.68), Vector3(-0.74, 2.22, 5.68), Color(0.42, 0.60, 0.68), Vector3(0, 0.4, 1))
+	k.kutu(Vector3(0, 1.02, 6.62), Vector3(0.80, 0.46, 0.05), SIYAH, 0.02)
+	for i in 5:
+		k.kutu(Vector3(0, 0.86 + i * 0.08, 6.655), Vector3(0.74, 0.025, 0.02), CELIK)
+	k.kutu(Vector3(0, 0.66, 6.70), Vector3(2.0, 0.20, 0.14), CELIK, 0.04)
+	k.kutu(Vector3(0, 0.66, 6.775), Vector3(0.50, 0.12, 0.02), Color(0.88, 0.88, 0.86))
+	k.silindir(Vector3(-0.95, 0.9, 4.72), Vector3(-0.95, 2.7, 4.72), 0.06, 0.06, 8, CELIK, SIYAH)
+	return k
+
+
+static func tepe_lambasi() -> Kalip:
+	var k := Kalip.new()
+	k.kutu(Vector3(0, 2.42, 5.1), Vector3(1.0, 0.08, 0.20), SIYAH, 0.02)
+	for s: float in [-1.0, 1.0]:
+		k.silindir(Vector3(s * 0.32, 2.46, 5.1), Vector3(s * 0.32, 2.60, 5.1), 0.10, 0.08, 10, Color(1.0, 0.60, 0.12))
+	return k
+
+
+## Cekicinin yatar kasasi: orijin arka uc, +Z one dogru.
+static func kayar_kasa(renk: Color) -> Kalip:
+	var k := Kalip.new()
+	k.kutu(Vector3(0, -0.06, 2.3), Vector3(2.05, 0.10, 4.6), Color(0.50, 0.50, 0.50))
+	for s: float in [-1.0, 1.0]:
+		k.kutu(Vector3(s * 1.02, 0.0, 2.3), Vector3(0.08, 0.18, 4.6), renk, 0.02)
+		k.kutu(Vector3(s * 0.62, 0.005, 2.3), Vector3(0.34, 0.04, 4.5), Color(0.38, 0.39, 0.40))
+	k.kutu(Vector3(0, 0.40, 4.55), Vector3(2.05, 0.10, 0.10), renk)
+	for s: float in [-0.95, 0.0, 0.95]:
+		k.kutu(Vector3(s, 0.2, 4.55), Vector3(0.08, 0.42, 0.08), renk)
+	k.silindir(Vector3(-0.22, 0.16, 4.35), Vector3(0.22, 0.16, 4.35), 0.11, 0.11, 10, KOYU, SARI)
+	_serit(k, Vector3(-1.0, -0.10, -0.01), Vector3(1.0, -0.10, -0.01), 0.10, Vector3(0, 0, -1))
+	return k
+
+
+## Alici kamyonunun acik kasasi.
+static func acik_kasa(renk: Color) -> Kalip:
+	var k := Kalip.new()
+	k.kutu(Vector3(0, 0.86, 2.3), Vector3(2.1, 0.12, 4.6), Color(0.52, 0.42, 0.32))
+	for s: float in [-1.0, 1.0]:
+		k.kutu(Vector3(s * 1.05, 1.25, 2.3), Vector3(0.08, 0.72, 4.6), renk, 0.02)
+		for i in 5:
+			k.kutu(Vector3(s * 1.10, 1.25, 0.2 + i * 1.05), Vector3(0.06, 0.78, 0.10), Kalip.acik(renk, -0.2))
+	k.kutu(Vector3(0, 1.25, 0.02), Vector3(2.1, 0.72, 0.08), renk, 0.02)
+	k.kutu(Vector3(0, 1.40, 4.58), Vector3(2.1, 1.0, 0.08), renk, 0.02)
+	return k
+
+
+## Preslenmis balya: arac renginde burusuk kup.
+static func balya(renk: Color, tohum: int) -> Kalip:
+	var k := Kalip.new()
+	var zar := RandomNumberGenerator.new()
+	zar.seed = tohum
+	var h := Vector3(0.54, 0.36, 0.68)
+	k.kutu(Vector3(0, h.y, 0), h * 2.0, renk)
+	k.bol(0.36)
+	var tonlar: Array[Color] = [renk, Kalip.acik(renk, -0.18), Kalip.acik(renk, 0.10), Color(0.42, 0.25, 0.16), Color(0.56, 0.57, 0.58), Color(0.20, 0.20, 0.22), Kalip.acik(renk, -0.32)]
+	var agirlik: Array[int] = [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6]
+	for i in range(0, k._r.size(), 3):
+		var r := tonlar[agirlik[zar.randi() % agirlik.size()]]
+		for j in 3:
+			k._r[i + j] = r
+	var kay := float(tohum % 97)
+	k.donustur(func(v: Vector3) -> Vector3:
+		var g := Vector3(sin(v.x * 23.0 + v.y * 31.0 + kay), sin(v.y * 27.0 + v.z * 19.0 + kay * 2.0), sin(v.z * 29.0 + v.x * 17.0 + kay * 3.0))
+		var s := v + g * 0.035
+		s.y = maxf(0.0, s.y)
+		return s)
+	# Tel baglari
+	for z: float in [-0.38, 0.0, 0.38]:
+		k.kutu(Vector3(0, h.y, z), Vector3(h.x * 2.0 + 0.09, h.y * 2.0 + 0.08, 0.025), Color(0.25, 0.25, 0.27))
+	return k

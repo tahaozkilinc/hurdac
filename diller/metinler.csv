@@ -1,0 +1,78 @@
+keys,tr
+ARAC_BINEK,Hurda Binek
+PARCA_KAPUT,Kaput
+PARCA_BAGAJ,Bagaj Kapağı
+PARCA_ON_KAPI,Ön Kapı
+PARCA_ARKA_KAPI,Arka Kapı
+PARCA_TEKER,Teker
+PARCA_ON_TAMPON,Ön Tampon
+PARCA_ARKA_TAMPON,Arka Tampon
+PARCA_FARLAR,Farlar
+PARCA_AKU,Akü
+PARCA_RADYATOR,Radyatör
+PARCA_MOTOR,Motor
+PARCA_KOLTUKLAR,Koltuklar
+PARCA_KATALIZOR,Katalizör
+SIVI_YAKIT,Yakıt
+SIVI_YAG,Motor Yağı
+SIVI_ANTIFRIZ,Antifriz
+PARA_BIRIMI,%s TL
+DURUM_IYI,Sağlam
+DURUM_ORTA,Orta
+DURUM_KOTU,Yıpranmış
+IPUCU_GELIYOR,Çekici bir hurda araç getiriyor
+IPUCU_TEKLIF,Fiyatı kabul et ya da pazarlık yap
+IPUCU_INIYOR,Araç vagonete indiriliyor
+IPUCU_ARACA_DOKUN,Araca dokun ve söküme başla
+IPUCU_SIVI,Önce damlalara basılı tutup sıvıları boşalt
+IPUCU_SOK,Parçaya basılı tut: söküp rafa kaldır
+IPUCU_DON,Kaydırarak aracın çevresinde dön
+IPUCU_BITTI,Sökülecek parça kalmadı. Gövdeyi prese gönder
+IPUCU_PRES,Basılı tut: pres aracı ezsin
+IPUCU_BALYA,Balya çıkıyor
+IPUCU_SATIS,Alıcı kamyonu geliyor
+TEKLIF_BASLIK,Satıcı %s istiyor
+TEKLIF_BEDAVA,Satıcı aracı bedavaya bırakıyor
+TEKLIF_KARSI,Satıcı %s olsun dedi
+TEKLIF_SON,Son teklifin olabilir
+TEKLIF_AGIRLIK,Ağırlık
+TEKLIF_HURDA,Direkt preslersen
+TEKLIF_GENEL,Genel durum
+TEKLIF_EKSIK,Eksik parça
+TEKLIF_YOK,Yok
+TEKLIF_ADET,%d adet
+DUGME_AL,SATIN AL  %s
+DUGME_PAZARLIK,Teklif ver
+DUGME_GEC,Geç
+DUGME_ONCE_SAT,ÖNCE STOK SAT
+DUGME_ARACA_GIT,ARACI SÖK
+DUGME_SAT,SAT
+DUGME_PRESE,PRESE GÖNDER
+DUGME_PRESLE,BASILI TUT: PRESLE
+DUGME_HEPSINI_SAT,HEPSİNİ SAT  %s
+DUGME_ONCE_BOSALT,Önce boşalt
+DUGME_YINE_PRESLE,Yine de presle
+DUGME_KAPAT,Kapat
+BILDIRIM_KABUL,Anlaştınız: %s
+BILDIRIM_KIZDI,Satıcı kızdı ve gitti
+BILDIRIM_RAF_DOLU,Raf dolu. Önce parça sat
+BILDIRIM_BALYA_DOLU,Balya alanı dolu. Önce balya sat
+BILDIRIM_ONCE,Önce şunu sök: %s
+BILDIRIM_PARA_YOK,Paran yetmiyor
+BILDIRIM_CIKIS,Çıkmak için bir kez daha geri bas
+BILDIRIM_BALYA,Balya hazır: %d kg
+BILDIRIM_CEZA,Çevre cezası: %s
+SOKUM_KALAN,Üzerinde %d parça var
+SOKUM_DEGER,Parça değeri: %s
+SOKUM_BOS,Gövde boş
+PRES_BASLIK,Balya presi
+PRES_KG,Tahmini balya: %d kg
+SIVI_UYARI_BASLIK,Araçta sıvı var!
+SIVI_UYARI_METIN,Boşaltmadan preslersen %s çevre cezası yersin.
+SATIS_BASLIK,Stok satışı
+SATIS_PARCALAR,Parçalar
+SATIS_BALYALAR,Balyalar
+SATIS_SIVILAR,Sıvılar
+SATIS_ADET,%d adet
+SATIS_LITRE,%d litre
+SATIS_BOS,Satılacak stok yok

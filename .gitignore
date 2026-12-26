@@ -1,0 +1,7 @@
+.godot/
+cikti/
+*.apk
+*.aab
+*.idsig
+.import/
+export_credentials.cfg
