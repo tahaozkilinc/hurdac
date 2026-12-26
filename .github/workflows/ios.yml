@@ -1,0 +1,76 @@
+# iOS surumunu derler ve TestFlight'a gonderir.
+# ASC_P8 gizli degeri yoksa yalnizca imzasiz deneme derlemesi yapar.
+# Mac dakikalari pahali oldugu icin her kod degisikliginde degil, ios/ klasoru degisince calisir.
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/quirky-fermi-3oh2nd]
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios
+  cancel-in-progress: false
+
+env:
+  PAKET: com.hurdaustasi.oyun
+  ASC_KEY_ID: T3JGLWXJQA
+  ASC_ISSUER_ID: fb13bf8f-b06f-496e-a355-d93bde454120
+
+jobs:
+  hazirlik:
+    name: Apple hazirligi
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hazir: ${{ steps.anahtar.outputs.hazir }}
+      takim: ${{ steps.magaza.outputs.takim }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: anahtar
+        name: p8 var mi
+        env:
+          ASC_P8: ${{ secrets.ASC_P8 }}
+        run: |
+          if [ -z "$ASC_P8" ]; then
+            echo "hazir=hayir" >> "$GITHUB_OUTPUT"
+            echo "::notice::ASC_P8 gizli degeri yok: yalnizca deneme derlemesi yapilacak."
+            exit 0
+          fi
+          umask 077
+          printf '%s\n' "$ASC_P8" > "$RUNNER_TEMP/anahtar.p8"
+          openssl pkey -in "$RUNNER_TEMP/anahtar.p8" -noout || { echo "::error::ASC_P8 gecerli bir p8 degil. BEGIN ve END satirlari dahil tamamini yapistir."; exit 1; }
+          echo "hazir=evet" >> "$GITHUB_OUTPUT"
+      - id: magaza
+        name: Kimlik ve uygulama kaydi
+        if: steps.anahtar.outputs.hazir == 'evet'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" -q install "pyjwt[crypto]"
+          ASC_P8_YOLU="$RUNNER_TEMP/anahtar.p8" "$RUNNER_TEMP/v/bin/python" ios/magaza.py
+
+  derle:
+    name: Derle ve gonder
+    needs: hazirlik
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Derle
+        env:
+          YAPIM: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: ios/derle.sh
+      - name: TestFlight'a gonder
+        if: needs.hazirlik.outputs.hazir == 'evet'
+        env:
+          ASC_P8: ${{ secrets.ASC_P8 }}
+          TAKIM: ${{ needs.hazirlik.outputs.takim }}
+        run: |
+          export ASC_P8_YOLU="$RUNNER_TEMP/anahtar.p8"
+          trap 'rm -f "$ASC_P8_YOLU"' EXIT
+          (umask 077; printf '%s\n' "$ASC_P8" > "$ASC_P8_YOLU")
+          ios/gonder.sh
