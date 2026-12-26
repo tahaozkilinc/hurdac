@@ -1,8 +1,8 @@
 class_name Cekici
 extends Kamyon
-## Eski cekici: yoldan gelir, geri geri kapidan girer, kasasini yatirip araci vagonete indirir.
+## Saticinin cekicisi: yoldan gelir, geri geri kapidan girer, kasasini yatirip araci vagonete indirir.
 
-const RENK := Color(0.86, 0.48, 0.16)
+const RENK := Color(0.40, 0.58, 0.42)
 const KASA_Y := 0.95
 
 var _kasa: Node3D
@@ -10,10 +10,7 @@ var _halat: MeshInstance3D
 
 
 func _ready() -> void:
-	add_child(MakineModeli.kamyon(RENK).dugum())
-	add_child(MakineModeli.tepe_lambasi().dugum())
-	_kasa = MakineModeli.kayar_kasa(RENK).dugum()
-	add_child(_kasa)
+	_model_kur()
 	_halat = MeshInstance3D.new()
 	var s := CylinderMesh.new()
 	s.top_radius = 0.018
@@ -30,6 +27,14 @@ func _ready() -> void:
 	_kasa_yatir(0.0)
 
 
+func _model_kur() -> void:
+	var k := MakineModeli.kamyon(RENK)
+	k.ekle(MakineModeli.tepe_lambasi())
+	add_child(k.dugum())
+	_kasa = MakineModeli.kayar_kasa(RENK).dugum()
+	add_child(_kasa)
+
+
 func _kasa_yatir(x: float) -> void:
 	var arka := Vector3(0, lerpf(KASA_Y, Yerler.VAGONET_Y + 0.10, x), lerpf(0.0, -1.25, x))
 	var egim := asin((lerpf(KASA_Y, 1.12, x) - arka.y) / 4.6)
@@ -37,15 +42,26 @@ func _kasa_yatir(x: float) -> void:
 	_kasa.rotation.x = -egim
 
 
+func yukle(arac: Arac) -> void:
+	_kasa_yatir(0.0)
+	if arac.get_parent() == null:
+		_kasa.add_child(arac)
+	else:
+		arac.reparent(_kasa, false)
+	arac.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 2.25))
+
+
 func gel(arac: Arac) -> void:
 	visible = true
-	_kasa_yatir(0.0)
-	arac.reparent(_kasa, false)
-	arac.transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 2.25))
+	yukle(arac)
 	var z := Yerler.YOL_Z
 	await yol_izle(Vector3(26, 0, z), Vector3(-10, 0, 0), Vector3(-4.6, 0, z), Vector3(-6, 0, 0), 2.6, false)
+	await _kapidan_gir()
+
+
+func _kapidan_gir() -> void:
 	await get_tree().create_timer(0.2).timeout
-	await yol_izle(Vector3(-4.6, 0, z), Vector3(4.4, 0, 0), Yerler.CEKICI_BOSALTMA, Vector3(0, 0, -6.5), 2.6, true)
+	await yol_izle(Vector3(-4.6, 0, Yerler.YOL_Z), Vector3(4.4, 0, 0), Yerler.CEKICI_BOSALTMA, Vector3(0, 0, -6.5), 2.6, true)
 
 
 ## Kasayi yatirir, araci halatla vagonetin ustune kaydirir.

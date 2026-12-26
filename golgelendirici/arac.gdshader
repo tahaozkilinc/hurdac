@@ -9,7 +9,11 @@ uniform float pas : hint_range(0.0, 1.0) = 0.45;
 uniform sampler2D leke : filter_linear_mipmap, repeat_enable;
 uniform float ezme : hint_range(0.0, 1.0) = 0.0;
 uniform float plaka_y = 1.5;
+// Aracin pres oncesi yuksekligi
+uniform float ust = 1.46;
 uniform vec2 sikma = vec2(1.0, 1.0);
+// Restore edilen aracta 1: lekesiz, cilali boya
+uniform float cila : hint_range(0.0, 1.0) = 0.0;
 uniform float parlama : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 yer;
@@ -36,7 +40,6 @@ void vertex() {
 	if (ezme > 0.001) {
 		vec3 g = burusma(VERTEX);
 		float h = max(plaka_y, 0.05);
-		float ust = 1.46;
 		float k = 1.0 - exp(-max(VERTEX.y, 0.0) / h * 1.5);
 		float kt = 1.0 - exp(-ust / h * 1.5);
 		float y2 = min(h * k / kt, h);
@@ -56,7 +59,7 @@ void fragment() {
 	float alt = smoothstep(0.75, 0.25, yer.y) * 0.16;
 	float p = smoothstep(0.62, 0.66, n * 0.75 + n2 * 0.25 + (pas - 0.5) * 0.35 + alt);
 	renk = mix(renk, pas_rengi * (0.8 + n2 * 0.5), p * boyali);
-	renk *= mix(1.0, 0.86 + 0.24 * n2, 1.0 - cam);
+	renk *= mix(1.0, mix(0.86 + 0.24 * n2, 1.08, cila), 1.0 - cam);
 	if (cam > 0.5 && ezme > 0.12) {
 		discard;
 	}
@@ -67,7 +70,7 @@ void fragment() {
 		}
 	}
 	ALBEDO = renk;
-	ROUGHNESS = mix(mix(0.42, 0.9, p), 0.12, cam);
+	ROUGHNESS = mix(mix(mix(0.42, 0.9, p), 0.16, cila * boyali), 0.12, cam);
 	SPECULAR = mix(0.5, 0.8, cam);
 	EMISSION = vec3(1.0, 0.75, 0.25) * parlama * 0.45;
 }

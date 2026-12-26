@@ -20,6 +20,8 @@ const FORKLIFT_PARK := Vector3(-3.6, 0, -4.9)
 const IKINCI_RAF := Vector3(0, 0, 6.5)
 const USTA_PARK := Vector3(2.4, 0, 1.9)
 const CEKICI_BOSALTMA := Vector3(0, 0, 3.7)
+## Oyuncunun kendi cekicisi arsanin sagindaki cepte durur; burnu yola bakar.
+const CEKICI_PARK := Vector3(9.9, 0, 1.6)
 const YOL_Z := 12.6
 const ALICI_DURAK := Vector3(-1.2, 0, 11.6)
 const SAHA_X := 7.6

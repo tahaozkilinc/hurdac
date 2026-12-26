@@ -15,6 +15,10 @@ func _initialize() -> void:
 	_piyasa()
 	_hurdaya_ayirma()
 	_yukseltmeler()
+	_ilan_ve_sefer()
+	_gormeden_alma()
+	_klasik_restore()
+	_arac_dengesi()
 	_kapali_gelir()
 	_kayit()
 	_sokmek_daha_kazancli()
@@ -45,11 +49,17 @@ func _veri_tutarli() -> void:
 	for tur: String in Veri.araclar():
 		var t: Dictionary = Veri.araclar()[tur]
 		for kimlik: String in t["parcalar"]:
-			tamam = tamam and Veri.parcalar().has(t["parcalar"][kimlik]["tur"]) and AracModeli.YERLESIM.has(kimlik)
+			tamam = tamam and Veri.parcalar().has(t["parcalar"][kimlik]["tur"]) and AracTurleri.model(tur).YERLESIM.has(kimlik)
 			for o: String in t["parcalar"][kimlik]["once"]:
 				tamam = tamam and t["parcalar"].has(o)
+		# Oyuncu her parcaya ulasabilmeli: sira kendi icinde donmemeli
+		var k := AracKaydi.uret(tur, RandomNumberGenerator.new())
+		for n in 40:
+			for kimlik in k.sokulebilirler():
+				k.parcalar[kimlik]["sokuldu"] = true
+		tamam = tamam and k.kalan_parca_sayisi() == 0 and AracTurleri.model(tur).YERLESIM.size() == t["parcalar"].size()
 		for s: String in t["sivilar"]:
-			tamam = tamam and Veri.sivilar().has(s) and AracModeli.SIVI_ISARET.has(s)
+			tamam = tamam and Veri.sivilar().has(s) and AracTurleri.model(tur).SIVI_ISARET.has(s) and AracTurleri.model(tur).SIVI_YERI.has(s)
 	denetle(tamam, "veri dosyalari birbiriyle ve modellerle uyumlu")
 	# Bos ceviri: anahtar aynen geri donuyorsa metin eksiktir
 	var eksik: Array[String] = []
@@ -78,6 +88,9 @@ func _veri_tutarli() -> void:
 			if TranslationServer.translate(a) == a:
 				eksik.append(a)
 		yuk_tamam = yuk_tamam and ResourceLoader.exists("res://ikonlar/%s.svg" % y["ikon"])
+	for c: Dictionary in Veri.ilanlar()["gormeden"]["siniflar"] + Veri.ilanlar()["gormeden"]["sonuclar"]:
+		if TranslationServer.translate(c["ad"]) == c["ad"]:
+			eksik.append(c["ad"])
 	denetle(yuk_tamam, "yukseltme verisi tam: bedeller artiyor, etkiler ve ikonlar var")
 	for tur: String in Veri.parcalar():
 		var kg := 0.0
@@ -222,6 +235,160 @@ func _yukseltmeler() -> void:
 	denetle(i.arac.dolu_sivilar().is_empty(), "emis istasyonu butun sivilari birden cekti")
 
 
+func _ilan_ve_sefer() -> void:
+	var i := Isletme.new(21)
+	var l := i.ilanlar
+	var hep_dolu := true
+	var hep_uygun := true
+	var turler := {}
+	for n in 400:
+		i.zaman_ilerlet(20.0)
+		var uygun := 0
+		for x in l.liste:
+			uygun += int(Ilanlar.alinabilir_mi(x, i.cekici_kapasitesi(), i.cekici_vinci()))
+			turler[x["arac"].tur] = true
+			hep_dolu = hep_dolu and x["arac"].kalan_kg() <= x["kg"] + 0.01
+		hep_dolu = hep_dolu and l.liste.size() >= 2 and l.liste.size() <= 4
+		hep_uygun = hep_uygun and uygun >= 1
+	denetle(hep_dolu and hep_uygun, "ilan listesi hep dolu, eldeki cekiciye hep is var, agirlik siniri dogru")
+	denetle(turler.size() >= 5, "ilanlarda cesit var: %s" % [turler.keys()])
+	i.para = 10000000
+	var agir := {}
+	while agir.is_empty():
+		i.zaman_ilerlet(50.0)
+		for x in l.liste:
+			if x["kg"] > i.cekici_kapasitesi():
+				agir = x
+	denetle(i.ilan_engeli(agir) == "kg" and not i.sefere_cik(agir["no"]), "kapasitesi yetmeyen cekici agir ise gidemez")
+	while i.yukselt("cekici"):
+		pass
+	denetle(l.liste.any(func(x: Dictionary) -> bool: return x["kg"] > 1300.0), "cekici guclenince buyuk ilan gelir")
+	var secilen: Dictionary = l.liste.filter(func(x: Dictionary) -> bool: return i.ilan_engeli(x) == "")[0]
+	var para := i.para
+	var bedel := i.ilan_bedeli(secilen)
+	var sure := i.sefer_suresi(secilen)
+	denetle(bedel > secilen["fiyat"] and i.sefere_cik(secilen["no"]) and i.para == para - bedel, "fiyat ve yakit odendi, cekici yola cikti")
+	denetle(l.bul(secilen["no"]).is_empty() and i.ilan_engeli(l.liste[0]) in ["yolda", "vinc", "kg"], "cekici yoldayken ikinci is alinmaz")
+	i.zaman_ilerlet(sure - 1.0)
+	denetle(l.yolda_mi() and i.yuku_indir().is_empty(), "sure dolmadan yuk inmez")
+	# Kapatip acinca sefer kaldigi yerden, gecen sure kadar ilerler
+	var j := Isletme.new(5)
+	j.yukle(JSON.parse_string(JSON.stringify(i.sozluge())))
+	denetle(j.ilanlar.yolda_mi() and j.ilanlar.sefer["arac"].tur == secilen["arac"].tur and j.ilanlar.liste.size() == l.liste.size(), "sefer ve ilanlar kayittan acildi")
+	j.zaman_ilerlet(3600.0)
+	denetle(j.ilanlar.yuk_hazir_mi() and not j.yuku_indir().is_empty() and j.arac.tur == secilen["arac"].tur and j.ilanlar.sefer.is_empty(), "donen cekici araci indirdi")
+	var ornek := l.liste[0]
+	var yavas := i.sefer_suresi(ornek)
+	while i.yukselt("cekici_motor") or i.yukselt("cekici_vinc"):
+		pass
+	denetle(i.sefer_suresi(ornek) < yavas * 0.5, "motor ve vinc seferi kisaltiyor")
+	# 0.2.0 kaydinda ilan ve cekici yoktu
+	var eski := Isletme.new(3).sozluge()
+	eski.erase("ilanlar")
+	for ad in ["cekici", "cekici_motor", "cekici_vinc"]:
+		eski["seviyeler"].erase(ad)
+	j.yukle(JSON.parse_string(JSON.stringify(eski)))
+	denetle(j.seviyeler["cekici"] == 0 and j.ilanlar.liste.size() == 4 and j.ilanlar.sefer.is_empty(), "0.2.0 kaydi acilir, ilanlar gelir")
+	# Kapiya gelenler
+	var gelen := {}
+	i.istatistik["arac"] = 5
+	for n in 500:
+		var t := i.gelen_tur()
+		gelen[t] = gelen.get(t, 0) + 1
+	denetle(gelen.size() == 3 and gelen["binek"] > gelen["taksi"] and gelen["taksi"] > gelen["minibus"], "kapiya gelenler: %s" % [gelen])
+
+
+## Direkt presleme ve tam sokum kari (yakit haric), piyasa ortalamadayken.
+func _kar(k: AracKaydi, fiyat: int) -> Array:
+	var direkt := k.kalan_kg() * 12.0 - fiyat
+	var tam := k.kalan_parca_degeri() - fiyat + float(k.tanim()["govde_kg"]) * k.govde_carpani * 12.0
+	return [direkt, tam]
+
+
+func _arac_dengesi() -> void:
+	var zar := RandomNumberGenerator.new()
+	zar.seed = 77
+	var onceki := 0.0
+	var artan := true
+	var presten_iyi := true
+	for tur: String in Veri.araclar():
+		var d := 0.0
+		var t := 0.0
+		for n in 400:
+			var k := AracKaydi.uret(tur, zar)
+			var kar := _kar(k, k.istenen)
+			d += kar[0] / 400.0
+			t += kar[1] / 400.0
+		print("  %s: agirlik %d kg, direkt %d TL, tam sokum %d TL" % [tur, AracKaydi.tur_agirligi(tur), d, t])
+		if tur != "klasik":
+			artan = artan and t > onceki * 0.93
+			presten_iyi = presten_iyi and d > -500.0 and t > d * 2.5
+			onceki = t
+	denetle(artan, "buyuk arac daha cok kazandiriyor")
+	denetle(presten_iyi, "her aracta sokmek presten kazancli, pres zarar ettirmiyor")
+
+
+## Gormeden alinan arac ortalamada kotu degil ama sonucu cok oynak olmali.
+func _gormeden_alma() -> void:
+	var i := Isletme.new(31)
+	i.para = 100000000
+	while i.yukselt("cekici") or i.yukselt("cekici_vinc"):
+		pass
+	var kar := {}
+	var n := {}
+	var toplam := 0.0
+	var gorulen := 0.0
+	var gorulen_n := 0
+	for t in 6000:
+		i.zaman_ilerlet(60.0)
+		for x in i.ilanlar.liste:
+			var k: AracKaydi = x["arac"]
+			var y: float = _kar(k, x["fiyat"])[1] / float(k.istenen)
+			if k.tur == "klasik":
+				y = (k.restore_satisi() - k.restore_bedeli() - x["fiyat"]) / float(k.istenen)
+			if x["sinif"] == "":
+				gorulen += y
+				gorulen_n += 1
+				continue
+			kar[x["sonuc"]] = kar.get(x["sonuc"], 0.0) + y
+			n[x["sonuc"]] = n.get(x["sonuc"], 0) + 1
+			toplam += y
+	var adet: int = n.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+	for s: String in kar:
+		kar[s] = snappedf(kar[s] / n[s], 0.01)
+	print("  gormeden kar/arac degeri: %s ortalama %.2f, gorerek %.2f" % [kar, toplam / adet, gorulen / gorulen_n])
+	denetle(kar["SONUC_CURUK"] < 0.45 and kar["SONUC_HAZINE"] > kar["SONUC_CURUK"] * 3.0, "gormeden alimda sonuc cok degisken")
+	denetle(toplam / adet > gorulen / gorulen_n * 0.95 and toplam / adet < gorulen / gorulen_n * 1.4, "risk ortalamada biraz odullendiriliyor")
+
+
+func _klasik_restore() -> void:
+	var zar := RandomNumberGenerator.new()
+	zar.seed = 8
+	var fark := 0.0
+	for n in 200:
+		var k := AracKaydi.uret("klasik", zar)
+		fark += (k.restore_satisi() - k.restore_bedeli() - maxi(0, k.kalan_parca_degeri() + 9000)) / 200.0
+	print("  klasik: restore, parcalamaktan ortalama %d TL fazla" % fark)
+	denetle(fark > 40000, "restore etmek parcalamaktan kazancli")
+	var i := Isletme.new(2)
+	i.para = 1000000
+	i.satin_al(i.yeni_arac("klasik"), 1000)
+	denetle(i.arac.restore_edilebilir_mi() and not i.beklenen_ceza() == 0, "el surulmemis klasik restore edilebilir")
+	var j := Isletme.new(2)
+	j.yukle(JSON.parse_string(JSON.stringify(i.sozluge())))
+	j.parca_sok(j.arac.sokulebilirler()[0], 100.0)
+	denetle(not j.arac.restore_edilebilir_mi() and not j.restore_basla(), "parcasi sokulen klasik restore edilemez")
+	var bedel := i.arac.restore_bedeli()
+	var satis := i.arac.restore_satisi()
+	var para := i.para
+	denetle(i.restore_basla() and i.para == para - bedel and i.restore_ilerlet(3.0) == -1, "restorasyon basladi")
+	j.yukle(JSON.parse_string(JSON.stringify(i.sozluge())))
+	denetle(j.arac.restore > 0.2 and j.restore_ilerlet(100.0) == satis and j.arac == null and j.para == para - bedel + satis, "yarim restorasyon kayittan surdu, koleksiyoncu odedi")
+	i.arac = null
+	i.satin_al(i.yeni_arac("taksi"), 100)
+	denetle(not i.arac.restore_edilebilir_mi(), "taksi restore edilmez")
+
+
 func _kapali_gelir() -> void:
 	var i := Isletme.new(1)
 	denetle(i.kapali_gelir(200) == 0 and i.kapali_gelir(-5000) == 0, "kisa ara ve geri alinan saat gelir vermez")
@@ -343,49 +510,67 @@ func _isle(i: Isletme, sok: bool) -> float:
 	return sure + float(Veri.ekonomi()["pres"]["basma_suresi_sn"]) / i.etki("pres", "pres_hizi")
 
 
-## Kaba tempo: parasi yettikce en ucuz yukseltmeyi alan oyuncu ne kadar surede nereye gelir.
+## Kaba tempo: parasi yettikce en ucuz yukseltmeyi alan, bos kaldikca cekicisini en karli ilana
+## gonderen oyuncu ne kadar surede nereye gelir.
 func _ilerleme_hizi() -> void:
 	var ilk := 0.0
 	var son := 0.0
-	var tekrar := 12
+	var tekrar := 8
+	var turler := {}
 	for t in tekrar:
 		var i := Isletme.new(500 + t)
 		var sure := 0.0
 		var ilk_alindi := false
 		var satir := ""
-		while i.alinabilir_yukseltme_sayisi() > 0 or i.seviyeler.keys().any(func(a: String) -> bool: return i.yukseltme_bedeli(a) >= 0):
-			var k := i.yeni_arac()
-			i.satin_al(k, k.istenen)
+		while i.seviyeler.keys().any(func(a: String) -> bool: return i.yukseltme_bedeli(a) >= 0):
+			var once := sure
+			if i.ilanlar.yuk_hazir_mi():
+				i.yuku_indir()
+			else:
+				var k := i.yeni_arac(i.gelen_tur())
+				i.satin_al(k, k.istenen)
 			if i.arac == null:
 				i.sat(Isletme.KALEMLER)
 				continue
-			sure += _isle(i, true)
-			i.piyasa.ilerlet(sure)
+			turler[i.arac.tur] = turler.get(i.arac.tur, 0) + 1
+			if i.arac.restore_edilebilir_mi() and i.restore_basla():
+				i.restore_ilerlet(1000.0)
+				sure += 30.0
+			else:
+				sure += _isle(i, true)
 			for no in i.ayirmasi_karli():
 				i.hurdaya_ayir(no)
 			i.sat(Isletme.KALEMLER)
 			sure += 8.0
+			i.piyasa.ilerlet(sure - once)
+			i.zaman_ilerlet(sure - once)
 			while true:
 				var secilen := ""
 				for ad: String in i.seviyeler:
 					# Bir sonraki araci alacak para kalsin
 					if i.yukseltme_bedeli(ad) >= 0 and i.para - i.yukseltme_bedeli(ad) >= 11500 and (secilen == "" or i.yukseltme_bedeli(ad) < i.yukseltme_bedeli(secilen)):
 						secilen = ad
-				if secilen == "":
+				if secilen == "" or not i.yukselt(secilen):
 					break
-				i.yukselt(secilen)
 				satir += " %s%d@%d" % [secilen, i.seviyeler[secilen] + 1, sure / 60.0]
 				if not ilk_alindi:
 					ilk_alindi = true
 					ilk += sure / 60.0 / tekrar
-			if i.istatistik["arac"] > 400:
+			if i.ilanlar.sefer.is_empty():
+				var en := {}
+				for x in i.ilanlar.liste:
+					if i.ilan_engeli(x) == "" and i.para - i.ilan_bedeli(x) >= 11500 and (en.is_empty() or x["fiyat"] > en["fiyat"]):
+						en = x
+				if not en.is_empty():
+					i.sefere_cik(en["no"])
+			if i.istatistik["arac"] > 600:
 				break
 		son += sure / 60.0 / tekrar
 		if t == 0:
 			print("  ornek oyuncu (dakika):%s  arac=%d" % [satir, i.istatistik["arac"]])
-	print("  ilk yukseltme %.1f dk, hepsi %.0f dk aktif oyun" % [ilk, son])
+	print("  ilk yukseltme %.1f dk, hepsi %.0f dk aktif oyun, araclar %s" % [ilk, son, turler])
 	denetle(ilk < 5.0, "ilk yukseltme ilk oturumda alinabiliyor")
-	denetle(son > 90.0 and son < 260.0, "butun Asama 2 yukseltmeleri 1,5-4,5 saat aktif oyuna yayiliyor")
+	denetle(son > 90.0 and son < 260.0, "butun yukseltmeler 1,5-4,5 saat aktif oyuna yayiliyor")
 
 
 func _kalite_ayari() -> void:

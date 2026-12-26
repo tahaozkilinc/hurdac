@@ -13,9 +13,14 @@ var parcalar: Dictionary = {}
 var sivilar: Dictionary = {}
 ## Lift gibi ekipman parcanin hasarsiz cikmasini saglar, degeri artirir.
 var deger_carpani := 1.0
+## Cok curumus govde daha az cekilir.
+var govde_carpani := 1.0
+## Klasik arac restorasyonu: -1 baslamadi, 0..1 ilerleme.
+var restore := -1.0
 
 
-static func uret(arac_turu: String, zar: RandomNumberGenerator, en_fazla_fiyat: int = -1) -> AracKaydi:
+## sonuc: gormeden alinan aracin cikabilecegi hal, veri/ilanlar.json daki {genel, eksik, govde}.
+static func uret(arac_turu: String, zar: RandomNumberGenerator, en_fazla_fiyat: int = -1, sonuc: Dictionary = {}) -> AracKaydi:
 	var tanim: Dictionary = Veri.araclar()[arac_turu]
 	var durum_ayari: Dictionary = Veri.ekonomi()["parca_durumu"]
 	var pazarlik: Dictionary = Veri.ekonomi()["pazarlik"]
@@ -24,12 +29,16 @@ static func uret(arac_turu: String, zar: RandomNumberGenerator, en_fazla_fiyat: 
 	k.renk = Color.html(tanim["renkler"][zar.randi() % tanim["renkler"].size()])
 	# Aracin genel hali parcalara da yansir: iyi aracta parcalar da genelde iyidir.
 	var genel := zar.randf()
+	var eksik_ihtimali := float(sonuc.get("eksik", durum_ayari["eksik_olma_ihtimali"]))
+	if sonuc.has("genel"):
+		genel = lerpf(sonuc["genel"][0], sonuc["genel"][1], genel)
+		k.govde_carpani = float(sonuc["govde"])
 	for kimlik: String in tanim["parcalar"]:
-		var oran := clampf(lerpf(zar.randf(), genel, 0.5), 0.0, 1.0)
+		var oran := clampf(lerpf(zar.randf(), genel, 0.5 if sonuc.is_empty() else 0.8), 0.0, 1.0)
 		k.parcalar[kimlik] = {
 			"tur": tanim["parcalar"][kimlik]["tur"],
 			"durum": lerpf(durum_ayari["en_dusuk"], durum_ayari["en_yuksek"], oran),
-			"eksik": zar.randf() < float(durum_ayari["eksik_olma_ihtimali"]),
+			"eksik": zar.randf() < eksik_ihtimali,
 			"sokuldu": false,
 			"ilerleme": 0.0,
 		}
@@ -99,11 +108,57 @@ func kalan_parca_sayisi() -> int:
 
 ## Preslenince cikacak agirlik: govde + uzerinde kalan parcalar.
 func kalan_kg() -> float:
-	var kg := float(tanim()["govde_kg"])
+	var kg := float(tanim()["govde_kg"]) * govde_carpani
 	for kimlik: String in parcalar:
 		if uzerinde_mi(kimlik):
 			kg += float(Veri.parcalar()[parcalar[kimlik]["tur"]]["kg"])
 	return kg
+
+
+func eksik_sayisi() -> int:
+	var n := 0
+	for kimlik: String in parcalar:
+		n += int(parcalar[kimlik]["eksik"])
+	return n
+
+
+## Hicbir parcasi eksik degilken agirligi; cekicinin tasima siniri buna bakar.
+static func tur_agirligi(arac_turu: String) -> float:
+	var t: Dictionary = Veri.araclar()[arac_turu]
+	var kg := float(t["govde_kg"])
+	for kimlik: String in t["parcalar"]:
+		kg += float(Veri.parcalar()[t["parcalar"][kimlik]["tur"]]["kg"])
+	return kg
+
+
+# --- Klasik restorasyonu -------------------------------------------------------------
+
+## Yalnizca klasikler, o da hic parcasi sokulmemisse restore edilir.
+func restore_edilebilir_mi() -> bool:
+	if not tanim().has("restore") or restore >= 0.0:
+		return false
+	for kimlik: String in parcalar:
+		if parcalar[kimlik]["sokuldu"]:
+			return false
+	return true
+
+
+func restore_bedeli() -> int:
+	var a: Dictionary = tanim()["restore"]
+	var t := float(a["taban_bedel"])
+	for kimlik: String in parcalar:
+		var yeni := float(Veri.parcalar()[parcalar[kimlik]["tur"]]["deger"])
+		if parcalar[kimlik]["eksik"]:
+			t += yeni * float(a["eksik_carpani"])
+		else:
+			t += yeni * (1.0 - float(parcalar[kimlik]["durum"])) * float(a["onarim_carpani"])
+	return int(snappedf(t, 100))
+
+
+## Koleksiyoncunun odeyecegi; saglam baslayan arac daha ozgun sayilir.
+func restore_satisi() -> int:
+	var s: Array = tanim()["restore"]["satis"]
+	return int(snappedf(lerpf(s[0], s[1], clampf((genel_durum() - 0.35) / 0.65, 0.0, 1.0)), 500))
 
 
 func dolu_sivilar() -> Array[String]:
@@ -128,7 +183,8 @@ func pas() -> float:
 
 
 func sozluge() -> Dictionary:
-	return {"tur": tur, "renk": renk.to_html(false), "istenen": istenen, "taban": taban, "parcalar": parcalar.duplicate(true), "sivilar": sivilar.duplicate(true)}
+	return {"tur": tur, "renk": renk.to_html(false), "istenen": istenen, "taban": taban, "parcalar": parcalar.duplicate(true), "sivilar": sivilar.duplicate(true),
+		"govde": govde_carpani, "restore": restore}
 
 
 ## Kayittan kurar. Oyunun sonraki surumunde eklenen parca eski kayitta yoksa eksik sayilir.
@@ -140,6 +196,8 @@ static func yukle(d: Dictionary) -> AracKaydi:
 	k.renk = Color.html(d.get("renk", "808080"))
 	k.istenen = int(d.get("istenen", 0))
 	k.taban = int(d.get("taban", 0))
+	k.govde_carpani = clampf(float(d.get("govde", 1.0)), 0.1, 1.0)
+	k.restore = clampf(float(d.get("restore", -1.0)), -1.0, 1.0) if k.tanim().has("restore") else -1.0
 	for kimlik: String in k.tanim()["parcalar"]:
 		var e: Dictionary = d.get("parcalar", {}).get(kimlik, {})
 		k.parcalar[kimlik] = {

@@ -3,7 +3,7 @@ extends Node3D
 ## Oyunun akisi: arac gelir, pazarlik, indirme, sivi, sokum, pres, balya, satis.
 ## Kurallar Isletme de, ekipman gorunumu Ekipman da; burasi ikisini sirayla calistirir ve kaydeder.
 
-enum Durum { BOS, GELIYOR, TEKLIF, INIYOR, SOKUM, PRESE_GIDIYOR, PRES, BALYA }
+enum Durum { BOS, GELIYOR, TEKLIF, INIYOR, SOKUM, PRESE_GIDIYOR, PRES, BALYA, RESTORE }
 
 const KAYIT_ARASI := 2.0
 const DUZENLI_KAYIT := 15.0
@@ -16,6 +16,10 @@ var kamera: OyunKamerasi
 var _arac: Arac
 var _pazarlik: Pazarlik
 var _cekici: Cekici
+var _kendi: KendiCekici
+## Kendi cekicinin kasasindaki, sahaya henuz inmemis arac
+var _yuk: Arac
+var _yuk_hazir := false
 var _alici: Alici
 var _usta: Usta
 var _ekipman: Ekipman
@@ -77,6 +81,7 @@ func _ready() -> void:
 	add_child(arayuz)
 	arayuz.pencereler.isletme = isletme
 	_bagla()
+	_cekiciyi_diz()
 	arayuz.para_goster(isletme.para, true)
 	arayuz.stok_goster(isletme)
 	if isletme.arac != null:
@@ -110,6 +115,7 @@ func _saha_kur() -> void:
 	_raf = _ekipman.raf
 	_lift = _ekipman.lift
 	_forklift = _ekipman.forklift
+	_kendi = _ekipman.kendi
 	_vagonet = MakineModeli.vagonet().dugum()
 	_vagonet.position = Yerler.SOKUM
 	add_child(_vagonet)
@@ -153,7 +159,7 @@ func _stogu_diz() -> void:
 	for p in isletme.raf:
 		var d := _raf_parcasi(p)
 		add_child(d)
-		_raf.yerlestir(d, AracModeli.YERLESIM[p["kimlik"]]["disari"], p["no"], true)
+		_raf.yerlestir(d, AracTurleri.yerlesim(p["arac"], p["kimlik"])["disari"], p["no"], true)
 	for i in isletme.balyalar.size():
 		var b := _balya_yap(isletme.balyalar[i])
 		add_child(b)
@@ -166,7 +172,7 @@ func _raf_parcasi(p: Dictionary) -> Node3D:
 	var anahtar := "%s_%.1f" % [p["renk"], p["pas"]]
 	if not _raf_malzemeleri.has(anahtar):
 		_raf_malzemeleri[anahtar] = AracModeli.arac_malzemesi(Color.html(p["renk"]), p["pas"])
-	return Arac.parca_yap(p["kimlik"], _raf_malzemeleri[anahtar])
+	return Arac.parca_yap(p["arac"], p["kimlik"], _raf_malzemeleri[anahtar])
 
 
 func _balya_yap(b: Dictionary) -> MeshInstance3D:
@@ -200,6 +206,11 @@ func _bagla() -> void:
 	isletme.piyasa.degisti.connect(func() -> void: arayuz.pencereler.yenile())
 	isletme.piyasa.haber.connect(func(metal: String, yukari: bool) -> void:
 		arayuz.bildir(tr("HABER_YUKARI" if yukari else "HABER_ASAGI") % tr(Piyasa.metaller()[metal]["ad"]), Stil.YESIL if yukari else Stil.SARI, 3.0))
+	isletme.ilanlar.degisti.connect(func() -> void:
+		_kirli = true
+		arayuz.pencereler.yenile())
+	isletme.ilanlar.nadir_ilan.connect(func() -> void: arayuz.bildir(tr("BILDIRIM_NADIR_ILAN"), Stil.SARI, 3.0))
+	isletme.ilanlar.sefer_dondu.connect(_cekici_dondu)
 	arayuz.dokunma.basildi.connect(_basildi)
 	arayuz.dokunma.suruklendi.connect(_suruklendi)
 	arayuz.dokunma.birakildi.connect(_birakildi)
@@ -214,6 +225,8 @@ func _bagla() -> void:
 	arayuz.pencere_istendi.connect(_pencere_ac)
 	arayuz.pencereler.satis_secildi.connect(_sat)
 	arayuz.pencereler.ayir_secildi.connect(_ayir)
+	arayuz.pencereler.ilan_secildi.connect(_sefere_gonder)
+	arayuz.restore_basildi.connect(_restore_iste)
 	arayuz.pencereler.yukselt_secildi.connect(_yukselt)
 	arayuz.pencereler.yeni_oyun_secildi.connect(_bastan)
 
@@ -276,6 +289,7 @@ func _ara_bitti(eski_an: float) -> void:
 	if gecen <= 1.0:
 		return
 	isletme.piyasa.uzun_ara(gecen)
+	isletme.zaman_ilerlet(gecen)
 	var gelir := isletme.kapali_gelir(gecen)
 	if gelir > 0:
 		isletme.gelir_ekle(gelir)
@@ -300,6 +314,9 @@ func _aractan_devam() -> void:
 	for kimlik: String in isletme.arac.parcalar:
 		if isletme.arac.parcalar[kimlik]["ilerleme"] > 0.0:
 			_arac.ilerleme_goster(kimlik, isletme.arac.parcalar[kimlik]["ilerleme"], false)
+	if isletme.arac.restore >= 0.0:
+		_restoreye_gec()
+		return
 	durum = Durum.SOKUM
 	arayuz.sivilari_goster(isletme.arac)
 	arayuz.panel_ac("genel")
@@ -307,16 +324,133 @@ func _aractan_devam() -> void:
 	_ipucu_guncelle()
 
 
+# --- Kendi cekicimiz ----------------------------------------------------------------
+
+## Kayittan acilista cekici ya cebinde bostur, ya yoldadir, ya da yukuyle bekler.
+func _cekiciyi_diz() -> void:
+	_kendi.visible = not isletme.ilanlar.yolda_mi()
+	if isletme.ilanlar.yuk_hazir_mi():
+		_kendi.yuklu_dur(_yuku_yap())
+		_yuk_hazir = true
+
+
+func _yuku_yap() -> Arac:
+	var s := isletme.ilanlar.sefer
+	_yuk = Arac.new()
+	_yuk.kur(s["arac"])
+	if s["sinif"] != "":
+		_yuk.ortu()
+	return _yuk
+
+
+func _sefere_gonder(no: int) -> void:
+	if _kuruluyor or _kendi.mesgul or not isletme.sefere_cik(no):
+		return
+	arayuz.pencereleri_kapat()
+	arayuz.bildir(tr("BILDIRIM_YOLA_CIKTI"))
+	_kaydet()
+	_kendi.mesgul = true
+	await _yol_al()
+	# Saha sakinse kamera cekiciyi yolcu eder
+	var izle := not _yakin and not _kuruluyor and not arayuz.pencere_acik() and durum in [Durum.GELIYOR, Durum.TEKLIF, Durum.SOKUM]
+	var eski := kamera.bakis()
+	if izle:
+		_kuruluyor = true
+		arayuz.panel_ac("")
+		arayuz.ipucu("")
+		kamera.git(Yerler.CEKICI_PARK + Vector3(0.5, 1.0, 5.0), 32.0, 38.0, 36.0)
+		await get_tree().create_timer(0.5).timeout
+	await _kendi.parktan_cik()
+	_yol_mesgul = false
+	_kendi.mesgul = false
+	if izle:
+		_kuruluyor = false
+		_geri_bak(eski)
+
+
+func _cekici_dondu() -> void:
+	while _kendi.mesgul:
+		await get_tree().create_timer(0.1).timeout
+	_kendi.mesgul = true
+	await _modeli_hazirla(isletme.ilanlar.sefer["arac"].tur)
+	await _yol_al()
+	arayuz.bildir(tr("BILDIRIM_CEKICI_DONDU"))
+	await _kendi.don(_yuku_yap())
+	_yol_mesgul = false
+	_kendi.mesgul = false
+	_yuk_hazir = true
+
+
+## Buyuk modeller tek karede kurulursa telefonda takilma olur; her karede bir parca hazirlanir.
+func _modeli_hazirla(tur: String) -> void:
+	AracTurleri.govde(tur)
+	for kimlik: String in Veri.araclar()[tur]["parcalar"]:
+		if not AracTurleri.hazir_mi(tur, kimlik):
+			AracTurleri.parca(tur, kimlik)
+			await get_tree().process_frame
+
+
+## Saha bos ve cekicimiz yuklu: cebinden cikip araci indirir. Pazarlik yok, arac zaten bizim.
+func _kendi_yukunu_indir() -> void:
+	durum = Durum.GELIYOR
+	arayuz.ipucu("IPUCU_KENDI")
+	_genel_guncelle()
+	if not _kuruluyor:
+		arayuz.panel_ac("genel")
+	while not _yuk_hazir:
+		await get_tree().create_timer(0.1).timeout
+	_kendi.mesgul = true
+	await _yol_al()
+	await _kendi.iceri()
+	await _kurulum_bitsin()
+	_yuk_hazir = false
+	_arac = _yuk
+	_yuk = null
+	var s := isletme.yuku_indir()
+	_kaydet()
+	durum = Durum.INIYOR
+	arayuz.pencereleri_kapat()
+	arayuz.panel_ac("genel")
+	_genel_guncelle()
+	arayuz.ipucu("IPUCU_INIYOR")
+	kamera.git(Vector3(0, 0.6, 2.4), 27.0, 38.0, 34.0)
+	await _kendi.indir(_arac, self)
+	if s["sinif"] != "":
+		await get_tree().create_timer(0.3).timeout
+		_arac.ortuyu_ac()
+		Efekt.toz(self, Yerler.SOKUM + Vector3(0, 1.2, 0), 1.4, 24)
+		if isletme.arac.tanim().has("restore"):
+			arayuz.bildir(tr("SONUC_KLASIK"), Stil.SARI, 2.6)
+			Efekt.parilti(self, Yerler.SOKUM + Vector3(0, 1.8, 0))
+		else:
+			arayuz.bildir(tr(s["sonuc"]), {"SONUC_CURUK": Stil.KIRMIZI, "SONUC_NORMAL": Stil.MAVI, "SONUC_HAZINE": Stil.YESIL}[s["sonuc"]], 2.6)
+			if s["sonuc"] == "SONUC_HAZINE":
+				Efekt.parilti(self, Yerler.SOKUM + Vector3(0, 1.8, 0))
+		await get_tree().create_timer(1.3).timeout
+	_kendi_parka()
+	await _sokume_basla()
+
+
+func _kendi_parka() -> void:
+	await _kendi.parka_git()
+	_yol_mesgul = false
+	_kendi.mesgul = false
+
+
 # --- Gelis ve pazarlik ------------------------------------------------------------
 
 func _yeni_arac() -> void:
+	if isletme.ilanlar.yuk_hazir_mi():
+		_kendi_yukunu_indir()
+		return
 	durum = Durum.GELIYOR
 	var ilk_kez: bool = isletme.istatistik["arac"] > 0 and isletme.alinabilir_yukseltme_sayisi() > 0 and isletme.seviyeler.values().max() == 0
 	arayuz.ipucu("IPUCU_YUKSELT" if ilk_kez else "IPUCU_GELIYOR")
 	_genel_guncelle()
 	if not _kuruluyor:
 		arayuz.panel_ac("genel")
-	var kayit := isletme.yeni_arac()
+	var kayit := isletme.yeni_arac(isletme.gelen_tur())
+	await _modeli_hazirla(kayit.tur)
 	_arac = Arac.new()
 	add_child(_arac)
 	_arac.kur(kayit)
@@ -399,6 +533,10 @@ func _indir() -> void:
 	kamera.git(Vector3(0, 0.6, 2.4), 27.0, 38.0, 34.0)
 	await _cekici.indir(_arac, self)
 	_cekici_gonder()
+	await _sokume_basla()
+
+
+func _sokume_basla() -> void:
 	await _lift.kaldir(_arac)
 	durum = Durum.SOKUM
 	arayuz.sivilari_goster(isletme.arac)
@@ -418,10 +556,19 @@ func _yaklas() -> void:
 	if durum != Durum.SOKUM or _kuruluyor:
 		return
 	_yakin = true
-	kamera.git(Yerler.SOKUM + Vector3(0, 0.75, 0), 17.0, 42.0, 33.0, 0.24)
+	kamera.git(_yakin_hedef(), 17.0 + _boy_farki() * 3.0, 42.0, 33.0, 0.24)
 	arayuz.panel_ac("sokum")
 	arayuz.sokum_goster(isletme.arac, "", false)
 	_ipucu_guncelle()
+
+
+## Yuksek araclarda kamera biraz yukari bakar ve uzaklasir.
+func _boy_farki() -> float:
+	return maxf(0.0, _arac.yukseklik() - AracModeli.YUKSEKLIK)
+
+
+func _yakin_hedef() -> Vector3:
+	return Yerler.SOKUM + Vector3(0, 0.75 + _boy_farki() * 0.45, 0)
 
 
 func _uzaklas() -> void:
@@ -443,6 +590,8 @@ func _ipucu_guncelle() -> void:
 		return
 	if isletme.arac.kalan_parca_sayisi() == 0:
 		arayuz.ipucu("IPUCU_BITTI")
+	elif isletme.arac.restore_edilebilir_mi():
+		arayuz.ipucu("IPUCU_KLASIK")
 	elif not _yakin:
 		arayuz.ipucu("IPUCU_ARACA_DOKUN")
 	elif isletme.arac.dolu_sivilar().size() > 0:
@@ -454,7 +603,7 @@ func _ipucu_guncelle() -> void:
 
 
 func _basildi(yer: Vector2) -> void:
-	if durum == Durum.PRES:
+	if durum in [Durum.PRES, Durum.RESTORE]:
 		_pres_basili = true
 		return
 	if durum != Durum.SOKUM or not _yakin:
@@ -486,7 +635,7 @@ func _once_soyle(kimlik: String) -> void:
 
 
 func _suruklendi(_yer: Vector2, fark: Vector2) -> void:
-	if _tutulan != "" or durum == Durum.PRES or _kuruluyor:
+	if _tutulan != "" or durum in [Durum.PRES, Durum.RESTORE] or _kuruluyor:
 		return
 	if _yakin:
 		kamera.cevir(fark)
@@ -520,11 +669,11 @@ func _tut(kimlik: String, sivi: bool) -> void:
 		yaw = 32.0 if yerel.z > 0.0 else 138.0
 	else:
 		yaw = signf(yerel.x) * clampf(absf(yaw), 38.0, 118.0)
-	kamera.git((Yerler.SOKUM + Vector3(0, 0.75, 0)).lerp(yer, 0.6), 11.5, yaw, 30.0, 0.24)
+	kamera.git(_yakin_hedef().lerp(yer, 0.6), 11.5 + _boy_farki() * 1.5, yaw, 30.0, 0.24)
 	if not sivi:
 		_arac.parlat(kimlik)
 		_civata_tak(kimlik)
-		if kimlik == "motor":
+		if _vincli_mi(kimlik):
 			_vinci_getir(true)
 	arayuz.sokum_goster(isletme.arac, kimlik, sivi)
 
@@ -546,13 +695,16 @@ func _birak() -> void:
 	_kirli = true
 	if isletme.arac != null and _yakin:
 		# Ayni acidan aracin butununu goster ki siradaki parca secilebilsin
-		kamera.git(Yerler.SOKUM + Vector3(0, 0.75, 0), 16.5, kamera.yaw, 33.0, 0.24)
+		kamera.git(_yakin_hedef(), 16.5 + _boy_farki() * 3.0, kamera.yaw, 33.0, 0.24)
 		arayuz.sokum_goster(isletme.arac, "", false)
 		_ipucu_guncelle()
 
 
 func _process(delta: float) -> void:
 	isletme.piyasa.ilerlet(delta)
+	isletme.zaman_ilerlet(delta)
+	arayuz.sefer_goster(isletme.ilanlar)
+	arayuz.pencereler.cekici_durumu(_kendi.mesgul)
 	_kayit_sayaci += delta
 	if _kayit_sayaci > (KAYIT_ARASI if _kirli else DUZENLI_KAYIT):
 		_kaydet()
@@ -563,6 +715,8 @@ func _process(delta: float) -> void:
 			_sokum_ilerlet(delta)
 	elif durum == Durum.PRES:
 		_pres_ilerlet(delta)
+	elif durum == Durum.RESTORE:
+		_restore_ilerlet(delta)
 	_isaretleri_guncelle()
 	_zinciri_guncelle()
 
@@ -587,7 +741,7 @@ func _sokum_ilerlet(delta: float) -> void:
 	Efekt.toz(self, yer, 0.3, 10)
 	Efekt.parilti(self, yer)
 	arayuz.ucan_yazi("+" + Stil.para(deger), kamera.unproject_position(yer), Stil.SARI)
-	if kimlik == "motor":
+	if _vincli_mi(kimlik):
 		_vinci_getir(false)
 		kamera.sars(0.25)
 	arayuz.sivilari_goster(isletme.arac)
@@ -727,16 +881,34 @@ func _civatalari_topla() -> void:
 	_civatalar.clear()
 
 
+## Kaput altindaki motorlar tekerlekli vincle cikar.
+func _vincli_mi(kimlik: String) -> bool:
+	return AracTurleri.yerlesim(_arac.kayit.tur, kimlik).has("vinc")
+
+
+func _vinc_yeri() -> Vector3:
+	for kimlik: String in _arac.kayit.parcalar:
+		if _vincli_mi(kimlik):
+			return Vector3(0, 0, AracTurleri.yerlesim(_arac.kayit.tur, kimlik)["vinc"])
+	return Yerler.VINC_PARK
+
+
 func _vinci_getir(gelsin: bool) -> void:
-	var hedef := Vector3(0, 0, 3.05) if gelsin else Yerler.VINC_PARK
+	var hedef := _vinc_yeri() if gelsin else Yerler.VINC_PARK
 	var t := _vinc.create_tween()
 	t.tween_property(_vinc, "position", hedef, 0.7).set_trans(Tween.TRANS_SINE)
 	t.parallel().tween_property(_vinc, "rotation:y", 0.0 if gelsin else Yerler.VINC_ACI, 0.7)
 
 
 func _zinciri_guncelle() -> void:
-	var motor: Node3D = _arac.parca_dugumu("motor") if is_instance_valid(_arac) else null
-	_zincir.visible = motor != null and _vinc.position.distance_to(Vector3(0, 0, 3.05)) < 0.1
+	_zincir.visible = false
+	if _vinc.position.distance_to(Yerler.VINC_PARK) < 0.1 or not is_instance_valid(_arac):
+		return
+	var motor: Node3D = null
+	for kimlik: String in _arac.kayit.parcalar:
+		if _vincli_mi(kimlik):
+			motor = _arac.parca_dugumu(kimlik)
+	_zincir.visible = motor != null and _vinc.position.distance_to(_vinc_yeri()) < 0.1
 	if _zincir.visible:
 		var ust := _vinc.to_global(Vector3(0, 2.32, -1.72))
 		var alt := motor.global_position + Vector3(0, 0.22, 0)
@@ -751,7 +923,9 @@ func _isaretleri_guncelle() -> void:
 		var bak := kamera.bakis_yonu()
 		for ad in a.dolu_sivilar():
 			var yer := _arac.sivi_isareti(ad)
-			var d := Vector3(1, 0, 0) if ad == "yakit" else Vector3(0.3, 0, 1).normalized()
+			# Tapa yandaysa yandan, uctaysa o uctan gorunur
+			var t: Vector3 = AracTurleri.model(a.tur).SIVI_ISARET[ad]
+			var d := Vector3(signf(t.x), 0, 0) if absf(t.x) > 0.85 else Vector3(0.3, 0, signf(t.z)).normalized()
 			if d.dot(bak) > 0.05 or _tutulan == ad:
 				liste.append({"kimlik": ad, "tur": "sivi", "yer": kamera.unproject_position(yer), "alt": "", "oran": a.sivilar[ad]["ilerleme"], "renk": Color.html(Veri.sivilar()[ad]["renk"])})
 		for kimlik: String in a.parcalar:
@@ -784,6 +958,9 @@ func _prese_iste() -> void:
 		return
 	if not isletme.balyaya_yer_var():
 		_yer_ac("BILDIRIM_BALYA_DOLU")
+	elif isletme.arac.restore_edilebilir_mi():
+		arayuz.pencereler.onay(tr("RESTORE_BASLIK"), tr("RESTORE_PRES_METIN") % Stil.para(isletme.arac.restore_satisi()),
+			tr("DUGME_VAZGEC"), "", tr("DUGME_YINE_PRESLE"), _prese_gonder)
 	elif isletme.beklenen_ceza() > 0:
 		arayuz.pencereler.onay(tr("SIVI_UYARI_BASLIK"), tr("SIVI_UYARI_METIN") % Stil.para(isletme.beklenen_ceza()),
 			tr("DUGME_ONCE_BOSALT"), "damla", tr("DUGME_YINE_PRESLE"), _prese_gonder)
@@ -889,10 +1066,107 @@ func _balyayi_istifle(balya: Node3D) -> void:
 	kamera.sars(0.3)
 
 
+# --- Klasik restorasyonu --------------------------------------------------------------------
+
+func _restore_iste() -> void:
+	if durum != Durum.SOKUM or not isletme.arac.restore_edilebilir_mi():
+		return
+	var a := isletme.arac
+	if a.restore_bedeli() > isletme.para:
+		arayuz.bildir(tr("RESTORE_PARA_YOK") % Stil.para(a.restore_bedeli()), Stil.KIRMIZI, 2.4)
+		return
+	arayuz.pencereler.onay(tr("RESTORE_BASLIK"), tr("RESTORE_METIN") % [Stil.para(a.restore_bedeli()), Stil.para(a.restore_satisi()), Stil.para(a.kalan_parca_degeri())],
+		tr("DUGME_VAZGEC"), "", tr("DUGME_RESTORE"), _restore_basla, Stil.YESIL)
+
+
+func _restore_basla() -> void:
+	if durum != Durum.SOKUM or not isletme.restore_basla():
+		return
+	_birak()
+	_restoreye_gec()
+	_kaydet()
+
+
+func _restoreye_gec() -> void:
+	durum = Durum.RESTORE
+	_yakin = false
+	_pres_basili = false
+	kamera.git(_yakin_hedef(), 17.5, 42.0, 32.0, 0.2)
+	arayuz.restore_goster(isletme.arac.restore, isletme.arac.restore_satisi())
+	arayuz.panel_ac("restore")
+	arayuz.ipucu("IPUCU_RESTORE")
+	while _arac.restore_goster(isletme.arac.restore) != "":
+		pass
+
+
+func _restore_ilerlet(delta: float) -> void:
+	_usta.calisiyor = _pres_basili and _usta.vardi_mi()
+	if not _pres_basili:
+		return
+	var kayit := isletme.arac
+	var once := kayit.restore
+	var tutar := isletme.restore_ilerlet(delta)
+	var oran := kayit.restore
+	arayuz.restore_goster(oran, kayit.restore_satisi())
+	var takilan := _arac.restore_goster(oran)
+	if takilan != "":
+		Efekt.parilti(self, _arac.isaret_yeri(takilan))
+	# Usta aracin cevresinde dolasarak calisir
+	if floori(oran * 5.0) != floori(once * 5.0) or once == 0.0:
+		var a := floori(oran * 5.0) * 1.9 + 1.2
+		var yer := Vector3(sin(a) * 1.75, 0, cos(a) * 2.8)
+		_usta.git(yer, Vector3(0, 0.8, 0))
+	_efekt_sayaci += delta
+	if _efekt_sayaci > 0.14:
+		_efekt_sayaci = 0.0
+		var nokta := Vector3(randf_range(-0.9, 0.9), randf_range(0.7, 1.7), randf_range(-1.9, 1.9)) + _arac.position
+		if oran < 0.45:
+			Efekt.kivilcim(self, nokta, 8)
+		else:
+			Efekt.sicrama(self, nokta, kayit.renk.lightened(0.15), 7)
+	if tutar >= 0:
+		_restore_bitti(tutar)
+
+
+## Yenilenen klasik kendi tekerlekleri uzerinde koleksiyoncuya gider.
+func _restore_bitti(tutar: int) -> void:
+	durum = Durum.BALYA
+	_pres_basili = false
+	_usta.calisiyor = false
+	arayuz.panel_ac("")
+	arayuz.ipucu("")
+	arayuz.bildir(tr("BILDIRIM_RESTORE_BITTI"), Stil.SARI, 2.6)
+	for i in 4:
+		Efekt.parilti(self, _arac.position + Vector3(0.8 if i % 2 == 0 else -0.8, 1.2, 1.4 if i < 2 else -1.4))
+	arayuz.ucan_yazi("+" + Stil.para(tutar), kamera.unproject_position(_arac.position + Vector3(0, 1.6, 0)), Color(0.55, 0.95, 0.45), 80)
+	_kaydet()
+	_usta.git(Yerler.USTA_PARK, Vector3(0, 0, 6))
+	await get_tree().create_timer(1.5).timeout
+	await _lift.indir(_arac)
+	kamera.genel()
+	await _yol_al()
+	var surucu := Kamyon.new()
+	add_child(surucu)
+	surucu.global_position = _arac.global_position
+	_arac.reparent(surucu, true)
+	await surucu.yol_izle(surucu.position, Vector3(0, 0, 1.5), Vector3(0, 0, 4.4), Vector3(0, 0, 1.5), 1.1, false, Tween.TRANS_LINEAR)
+	await surucu.yol_izle(surucu.position, Vector3(0, 0, 5.5), Vector3(-7.5, 0, Yerler.YOL_Z), Vector3(-5, 0, 0), 1.2, false, Tween.TRANS_LINEAR)
+	await surucu.yol_izle(surucu.position, Vector3(-4, 0, 0), Vector3(-30, 0, Yerler.YOL_Z), Vector3(-6, 0, 0), 1.3, false, Tween.TRANS_LINEAR)
+	_yol_mesgul = false
+	surucu.queue_free()
+	_arac = null
+	_yeni_arac()
+
+
 # --- Yukseltme ---------------------------------------------------------------------------
 
 func _yukselt(ad: String) -> void:
-	if _kuruluyor or not durum in [Durum.GELIYOR, Durum.TEKLIF, Durum.SOKUM] or not isletme.yukselt(ad):
+	if _kuruluyor or not durum in [Durum.GELIYOR, Durum.TEKLIF, Durum.SOKUM]:
+		return
+	# Cekici cebinde degilken ustunde calisilamaz
+	if ad.begins_with("cekici") and (not isletme.ilanlar.sefer.is_empty() or _kendi.mesgul):
+		return
+	if not isletme.yukselt(ad):
 		return
 	_kuruluyor = true
 	arayuz.pencereleri_kapat()
@@ -913,6 +1187,11 @@ func _yukselt(ad: String) -> void:
 		await _lift.kaldir(_arac)
 	await get_tree().create_timer(0.7).timeout
 	_kuruluyor = false
+	_geri_bak(eski)
+
+
+## Kurulum ya da cekici izlendikten sonra oyuncu kaldigi yere doner.
+func _geri_bak(eski: Variant) -> void:
 	if durum == Durum.TEKLIF:
 		_teklife_bak()
 		return

@@ -36,7 +36,13 @@ static func _zemin() -> Kalip:
 	# Yol, kaldirim, seritler
 	_yer(k, -60, 60, 10.2, 15.4, 0.002, ASFALT)
 	k.kutu(Vector3(-32.0, 0.05, 9.95), Vector3(56.0, 0.12, 0.5), BETON)
-	k.kutu(Vector3(32.0, 0.05, 9.95), Vector3(56.0, 0.12, 0.5), BETON)
+	k.kutu(Vector3(6.0, 0.05, 9.95), Vector3(4.0, 0.12, 0.5), BETON)
+	k.kutu(Vector3(35.9, 0.05, 9.95), Vector3(48.0, 0.12, 0.5), BETON)
+	# Cekicinin park cebi
+	_yer(k, 8.3, 11.6, 0.2, 10.2, 0.004, Kalip.acik(ASFALT, 0.10))
+	for x: float in [8.42, 11.48]:
+		_yer(k, x - 0.05, x + 0.05, 0.4, 9.4, 0.008, Color(0.90, 0.78, 0.30))
+	k.kutu(Vector3(9.95, 0.08, 0.7), Vector3(2.4, 0.16, 0.22), Color(0.85, 0.65, 0.15), 0.03)
 	k.kutu(Vector3(0, 0.05, 15.65), Vector3(120, 0.12, 0.5), BETON)
 	for i in 21:
 		_yer(k, -31.0 + i * 3.0, -29.4 + i * 3.0, 12.72, 12.88, 0.006, Color(0.86, 0.84, 0.76))
@@ -81,6 +87,8 @@ static func _zemin() -> Kalip:
 			if absf(p.x) < Yerler.SAHA_X - 0.7:
 				continue
 		if p.z > 9.4 and p.z < 16.2:
+			continue
+		if p.x > 8.0 and p.x < 12.0 and p.z > 0.0 and p.z < 10.4:
 			continue
 		_ot(k, p, zar)
 	return k
@@ -156,7 +164,7 @@ static func _yapilar() -> Kalip:
 	k.cubuk(Vector3(7.0, 5.1, -6.4), Vector3(6.0, 5.3, -6.4), 0.08, Color(0.42, 0.44, 0.45))
 	k.kutu(Vector3(5.85, 5.26, -6.4), Vector3(0.55, 0.12, 0.28), Color(0.95, 0.90, 0.70), 0.03)
 	# Agaclar
-	for t: Vector3 in [Vector3(-10.5, 0, -8), Vector3(-11.5, 0, -1.5), Vector3(-10.2, 0, 5.5), Vector3(-7, 0, -16.5), Vector3(-1, 0, -17.5), Vector3(5, 0, -16.2), Vector3(10.5, 0, -12.5), Vector3(11.5, 0, -4), Vector3(11, 0, 4), Vector3(-9, 0, 19), Vector3(-2, 0, 20.5), Vector3(5, 0, 19), Vector3(12, 0, 20), Vector3(16, 0, -9), Vector3(-16, 0, -12), Vector3(2, 0, -22), Vector3(-9, 0, -22), Vector3(12, 0, -20)]:
+	for t: Vector3 in [Vector3(-10.5, 0, -8), Vector3(-11.5, 0, -1.5), Vector3(-10.2, 0, 5.5), Vector3(-7, 0, -16.5), Vector3(-1, 0, -17.5), Vector3(5, 0, -16.2), Vector3(10.5, 0, -12.5), Vector3(11.5, 0, -4), Vector3(14, 0, 5), Vector3(-9, 0, 19), Vector3(-2, 0, 20.5), Vector3(5, 0, 19), Vector3(12, 0, 20), Vector3(16, 0, -9), Vector3(-16, 0, -12), Vector3(2, 0, -22), Vector3(-9, 0, -22), Vector3(12, 0, -20)]:
 		_agac(k, t, zar)
 	return k
 

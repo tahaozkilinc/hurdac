@@ -239,6 +239,101 @@ static func kamyon(renk: Color) -> Kalip:
 	return k
 
 
+const CEKICI_RENKLERI: Array[Color] = [Color(0.80, 0.46, 0.20), Color(0.96, 0.54, 0.12), Color(0.78, 0.17, 0.13), Color(0.17, 0.24, 0.36)]
+
+
+## Oyuncunun cekicisi: kasa, motor ve vinc seviyesi ayri ayri gorunur.
+static func kendi_cekici(govde: int, motor: int, vinc: int) -> Kalip:
+	var renk := CEKICI_RENKLERI[govde]
+	var k := kamyon(renk)
+	k.ekle(tepe_lambasi())
+	var serit: Color = [Color(0.45, 0.28, 0.18), Color(0.95, 0.94, 0.90), SARI, Color(0.96, 0.50, 0.12)][govde]
+	for s: float in [-1.0, 1.0]:
+		if govde == 0:
+			# Pas ve yama
+			k.kutu(Vector3(s * 0.905, 0.98, 6.15), Vector3(0.02, 0.26, 0.42), serit)
+			k.kutu(Vector3(s * 0.925, 1.02, 5.30), Vector3(0.02, 0.22, 0.30), Color(0.62, 0.62, 0.60))
+		else:
+			k.kutu(Vector3(s * 0.925, 1.24, 5.68), Vector3(0.02, 0.10, 1.75), serit)
+			_kamyon_tekeri(k, s * 0.88, 2.36)
+		if govde >= 2:
+			_kamyon_tekeri(k, s * 0.88, 3.37)
+			k.kutu(Vector3(s * 0.88, 0.62, 4.15), Vector3(0.34, 0.42, 0.56), KOYU, 0.03)
+			k.cubuk(Vector3(s * 0.55, 0.55, 6.86), Vector3(s * 0.55, 1.42, 6.82), 0.08, CELIK)
+			k.kutu(Vector3(s * 0.62, 2.50, 5.52), Vector3(0.26, 0.17, 0.10), Color(1.0, 0.96, 0.80), 0.02)
+		if govde == 3:
+			k.kutu(Vector3(s * 0.96, 0.62, 2.86), Vector3(0.05, 0.16, 2.2), serit)
+			k.silindir(Vector3(s * 0.32, 2.62, 5.1), Vector3(s * 0.32, 2.72, 5.1), 0.08, 0.05, 10, Color(1.0, 0.42, 0.10))
+	if govde >= 2:
+		k.cubuk(Vector3(-0.62, 1.42, 6.82), Vector3(0.62, 1.42, 6.82), 0.08, CELIK)
+		k.cubuk(Vector3(-0.62, 0.95, 6.84), Vector3(0.62, 0.95, 6.84), 0.06, CELIK)
+	if govde == 3:
+		_serit(k, Vector3(-1.02, 0.56, 6.80), Vector3(1.02, 0.56, 6.80), 0.20, Vector3(0, 0, 1))
+		k.kutu(Vector3(0, 2.44, 5.05), Vector3(1.66, 0.16, 0.62), renk, 0.04)
+	# Motor: egzozlar, kaput hava girisi, riglaj seritleri
+	if motor >= 1:
+		k.silindir(Vector3(0.95, 0.9, 4.72), Vector3(0.95, 2.7, 4.72), 0.06, 0.06, 8, CELIK, SIYAH)
+		k.kutu(Vector3(0, 1.54, 6.20), Vector3(0.52, 0.13, 0.42), KOYU, 0.03)
+	if motor >= 2:
+		for s: float in [-1.0, 1.0]:
+			k.silindir(Vector3(s * 0.95, 1.1, 4.72), Vector3(s * 0.95, 2.95, 4.72), 0.10, 0.10, 10, CELIK, SIYAH)
+			for y: float in [1.35, 1.65, 1.95]:
+				k.silindir(Vector3(s * 0.95, y, 4.72), Vector3(s * 0.95, y + 0.05, 4.72), 0.12, 0.12, 10, KOYU)
+		k.kutu(Vector3(0, 1.62, 6.18), Vector3(0.44, 0.16, 0.40), Color(0.80, 0.20, 0.14), 0.03)
+	if motor >= 3:
+		for x: float in [-0.13, 0.13]:
+			k.silindir(Vector3(x, 1.70, 6.16), Vector3(x, 1.94, 6.24), 0.08, 0.10, 10, CELIK, SIYAH)
+		for s: float in [-1.0, 1.0]:
+			# Alev seritleri
+			for i in 3:
+				k.levha(PackedVector2Array([Vector2(6.56, 1.02 + i * 0.11), Vector2(5.95 - i * 0.12, 1.12 + i * 0.12), Vector2(6.56, 1.12 + i * 0.11)]), 0, s * 0.90, s * 0.925, Color(1.0, 0.72, 0.15) if i % 2 == 0 else Color(0.95, 0.30, 0.10))
+	# Vinc: kabin arkasinda kolon, bom kabinin ustune katli
+	if vinc >= 1:
+		var v := SARI if vinc == 1 else Color(0.95, 0.42, 0.10)
+		var r := 0.08 + vinc * 0.03
+		k.kutu(Vector3(0, 1.0, 4.70), Vector3(0.62, 0.40, 0.20), KOYU, 0.03)
+		k.silindir(Vector3(0, 1.0, 4.68), Vector3(0, 3.0, 4.68), r + 0.05, r + 0.02, 10, v, KOYU)
+		k.cubuk(Vector3(0, 3.0, 4.62), Vector3(0, 3.12, 6.45), r * 2.0, v)
+		k.cubuk(Vector3(0, 2.55, 4.78), Vector3(0, 3.02, 5.40), 0.09, CELIK)
+		if vinc == 1:
+			k.cubuk(Vector3(0, 3.12, 6.45), Vector3(0, 2.72, 6.40), 0.04, SIYAH)
+			k.kutu(Vector3(0, 2.66, 6.40), Vector3(0.12, 0.14, 0.12), SIYAH)
+		else:
+			k.cubuk(Vector3(0, 3.12, 6.40), Vector3(0, 3.42, 4.90), 0.20, v)
+			k.cubuk(Vector3(0.16, 3.05, 5.0), Vector3(0.16, 3.30, 5.9), 0.08, CELIK)
+			k.kutu(Vector3(0, 3.30, 4.84), Vector3(0.22, 0.26, 0.22), SIYAH, 0.03)
+			for s: float in [-1.0, 1.0]:
+				k.kutu(Vector3(s * 1.02, 0.80, 4.68), Vector3(0.22, 0.90, 0.18), v, 0.02)
+				k.kutu(Vector3(s * 1.02, 0.30, 4.68), Vector3(0.32, 0.07, 0.32), KOYU)
+	return k
+
+
+## Gormeden alinan aracin uzerindeki branda; hangi arac oldugu belli olmaz.
+static func branda() -> Kalip:
+	var k := Kalip.new()
+	var bez := Color(0.27, 0.42, 0.40)
+	k.kutu(Vector3(0, 1.10, 0), Vector3(2.14, 2.16, 4.72), bez, 0.34)
+	k.bol(0.42)
+	k.donustur(func(v: Vector3) -> Vector3:
+		var kat := sin(v.z * 5.3 + v.x * 1.7) * 0.045 + sin(v.z * 11.0 + v.y * 3.0) * 0.02
+		var y := v.y
+		if y > 1.6:
+			# Ortasi cokuk, uclari alcalan ortu
+			y -= 0.20 * pow(absf(v.z) / 2.36, 3.0) + 0.05 * sin(v.z * 3.1 + 1.0) + 0.08 * (1.0 - absf(v.x))
+		return Vector3(v.x + signf(v.x) * kat * (1.4 - minf(v.y, 1.2)), maxf(0.02, y), v.z + signf(v.z) * kat * 0.5))
+	for i in range(0, k._r.size(), 3):
+		var t := Kalip.acik(bez, -0.10 if (i / 3) % 5 == 0 else (0.06 if (i / 3) % 7 == 0 else 0.0))
+		for j in 3:
+			k._r[i + j] = t
+	var ip := Color(0.90, 0.82, 0.62)
+	for z: float in [-1.25, 1.25]:
+		for s: float in [-1.0, 1.0]:
+			k.cubuk(Vector3(s * 1.13, 0.05, z), Vector3(s * 1.09, 1.86, z), 0.05, ip)
+			k.cubuk(Vector3(s * 1.09, 1.86, z), Vector3(s * 0.78, 2.12, z), 0.05, ip)
+		k.cubuk(Vector3(-0.78, 2.12, z), Vector3(0.78, 2.12, z), 0.05, ip)
+	return k
+
+
 static func tepe_lambasi() -> Kalip:
 	var k := Kalip.new()
 	k.kutu(Vector3(0, 2.42, 5.1), Vector3(1.0, 0.08, 0.20), SIYAH, 0.02)

@@ -20,6 +20,7 @@ const TEKER_ON := 1.28
 const TEKER_ARKA := -1.30
 const TEKER_YARICAP := 0.34
 const KEMER := 0.43
+const YUKSEKLIK := 1.46
 
 ## Sokulurken hareketin nasil olacagi. pivot: donme/tutma noktasi, disari: cikis yonu,
 ## mentese: donme ekseni (sifirsa donmez), aci: derece, isaret: ekrandaki dugmenin yeri.
@@ -39,7 +40,7 @@ const YERLESIM := {
 	"farlar": {"pivot": Vector3(0, 0.67, 1.98), "disari": Vector3(0, 0, 1), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.52, 0.67, 2.06)},
 	"aku": {"pivot": Vector3(0.46, 0.70, 1.12), "disari": Vector3(0, 1, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.46, 0.84, 1.12)},
 	"radyator": {"pivot": Vector3(0, 0.58, 1.84), "disari": Vector3(0, 1, 0.15), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(-0.3, 0.80, 1.84)},
-	"motor": {"pivot": Vector3(0, 0.58, 1.30), "disari": Vector3(0, 1, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0, 0.90, 1.30)},
+	"motor": {"pivot": Vector3(0, 0.58, 1.30), "disari": Vector3(0, 1, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0, 0.90, 1.30), "vinc": 3.05},
 	"koltuklar": {"pivot": Vector3(0, 0.6, -0.1), "disari": Vector3(1, 0.15, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.45, 0.80, 0.02)},
 	"tesisat": {"pivot": Vector3(0.05, 0.62, 0.50), "disari": Vector3(1, 0.25, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.62, 0.66, 0.46)},
 	"katalizor": {"pivot": Vector3(0.36, 0.22, 0.45), "disari": Vector3(1, -0.1, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.88, 0.24, 0.62)},
@@ -57,15 +58,12 @@ const SIVI_ISARET := {
 	"antifriz": Vector3(-0.30, 0.20, 2.10),
 }
 
-static var _govde: ArrayMesh
-static var _parca_mesh: Dictionary = {}
-static var _kaput_alti: ArrayMesh
 static var _golgelendirici: Shader
 static var _leke: Texture2D
 
 
 ## Arac basina bir malzeme: boya rengi ve ezilme ayari butun parcalarda ortaktir.
-static func arac_malzemesi(boya: Color, pas: float) -> ShaderMaterial:
+static func arac_malzemesi(boya: Color, pas: float, yukseklik: float = YUKSEKLIK) -> ShaderMaterial:
 	if _golgelendirici == null:
 		_golgelendirici = load("res://golgelendirici/arac.gdshader")
 		_leke = _leke_dokusu()
@@ -74,30 +72,12 @@ static func arac_malzemesi(boya: Color, pas: float) -> ShaderMaterial:
 	m.set_shader_parameter("boya", boya)
 	m.set_shader_parameter("pas", pas)
 	m.set_shader_parameter("leke", _leke)
+	m.set_shader_parameter("ust", yukseklik)
 	return m
 
 
-static func govde() -> ArrayMesh:
-	if _govde == null:
-		_govde = _bitir(_govde_kur())
-	return _govde
-
-
-## Bir parcanin mesh'i; pivot noktasina gore kaydirilmamis, arac uzayindadir.
-static func parca(kimlik: String) -> ArrayMesh:
-	if not _parca_mesh.has(kimlik):
-		_parca_mesh[kimlik] = _bitir(_parca_kur(kimlik))
-	return _parca_mesh[kimlik]
-
-
-static func _bitir(k: Kalip) -> ArrayMesh:
-	k.bol(0.34)
-	k.donustur(_sekil)
-	return k.mesh()
-
-
 ## Kutu gibi duran govdeye otomobil hatlari verir: tavana dogru daralma, burun ve kuyrukta incelme.
-static func _sekil(v: Vector3) -> Vector3:
+static func sekil(v: Vector3) -> Vector3:
 	var x := v.x
 	var ust := clampf((v.y - 0.90) / 0.52, 0.0, 1.0)
 	x *= lerpf(1.0, 0.77, ust)
@@ -112,7 +92,7 @@ static func _sekil(v: Vector3) -> Vector3:
 	return Vector3(x, y, v.z)
 
 
-static func _kemer(merkez_z: float, bas: float, son: float, adim: int) -> PackedVector2Array:
+static func kemer(merkez_z: float, bas: float, son: float, adim: int) -> PackedVector2Array:
 	var p := PackedVector2Array()
 	for i in adim + 1:
 		var a := deg_to_rad(lerpf(bas, son, float(i) / adim))
@@ -120,7 +100,7 @@ static func _kemer(merkez_z: float, bas: float, son: float, adim: int) -> Packed
 	return p
 
 
-static func _govde_kur() -> Kalip:
+static func govde_kur() -> Kalip:
 	var k := Kalip.new()
 	var ic := Color(0.24, 0.24, 0.26)
 	# Taban, marspiyel, bolmeler
@@ -135,13 +115,13 @@ static func _govde_kur() -> Kalip:
 		k.kutu(Vector3(s * 0.79, 0.33, -0.02), Vector3(0.15, 0.10, 1.72), BOYA_KOYU, 0.02)
 		# On camurluk
 		var on := PackedVector2Array([Vector2(0.81, 0.36)])
-		on.append_array(_kemer(TEKER_ON, 176.0, 4.0, 8))
+		on.append_array(kemer(TEKER_ON, 176.0, 4.0, 8))
 		on.append_array([Vector2(1.99, 0.40), Vector2(1.99, 0.77), Vector2(1.5, 0.86), Vector2(0.81, 0.93)])
 		k.levha(on, 0, s * 0.69, s * EN, BOYA, 0.035, BOYA_KOYU)
 		k.kutu(Vector3(s * 0.585, 0.56, 1.38), Vector3(0.03, 0.44, 1.12), ic)
 		# Arka camurluk
 		var arka := PackedVector2Array([Vector2(-1.06, 0.93), Vector2(-1.06, 0.80), Vector2(-0.92, 0.56)])
-		arka.append_array(_kemer(TEKER_ARKA, 12.0, 176.0, 8))
+		arka.append_array(kemer(TEKER_ARKA, 12.0, 176.0, 8))
 		arka.append_array([Vector2(-2.04, 0.42), Vector2(-2.06, 0.70), Vector2(-2.03, 0.93)])
 		k.levha(arka, 0, s * 0.69, s * EN, BOYA, 0.035, BOYA_KOYU)
 		k.kutu(Vector3(s * 0.60, 0.64, -1.55), Vector3(0.05, 0.50, 0.92), ic)
@@ -184,7 +164,7 @@ static func _govde_kur() -> Kalip:
 	return k
 
 
-static func _parca_kur(kimlik: String) -> Kalip:
+static func parca_kur(kimlik: String) -> Kalip:
 	var k := Kalip.new()
 	match kimlik:
 		"kaput":

@@ -172,3 +172,124 @@ BILDIRIM_KAYIT_BOZUK,Kayıt okunamadı; yeni oyun başladı
 HABER_YUKARI,Piyasa: %s fiyatı yükseliyor
 HABER_ASAGI,Piyasa: %s fiyatı düşüyor
 IPUCU_YUKSELT,Paran yetiyor: Yükselt düğmesine bak
+ARAC_TAKSI,Hurda Taksi
+ARAC_MINIBUS,Hurda Minibüs
+ARAC_KAMYON,Hurda Kamyon
+ARAC_ISMAKINESI,İş Makinesi
+ARAC_VAGON,Yük Vagonu
+ARAC_GEMI,Gemi Parçası
+ARAC_KLASIK,Klasik Araba
+PARCA_TAKSI_LEVHASI,Taksi Levhası
+PARCA_TAKSIMETRE,Taksimetre
+PARCA_SURGU_KAPI,Sürgülü Kapı
+PARCA_CIFT_KAPI,Arka Çift Kapı
+PARCA_MINIBUS_TEKER,Minibüs Tekeri
+PARCA_MINIBUS_MOTOR,Minibüs Motoru
+PARCA_YOLCU_KOLTUK,Yolcu Koltukları
+PARCA_KAMYON_TEKER,Kamyon Tekeri
+PARCA_CIFT_TEKER,Çift Teker
+PARCA_CELIK_TAMPON,Çelik Tampon
+PARCA_KASA_KAPAGI,Kasa Kapağı
+PARCA_AGIR_MOTOR,Ağır Dizel Motor
+PARCA_SANZIMAN,Şanzıman
+PARCA_BUYUK_AKU,Çift Akü
+PARCA_YAKIT_DEPOSU,Yakıt Deposu
+PARCA_BUYUK_RADYATOR,Bakır Radyatör
+PARCA_BUYUK_TESISAT,Kalın Kablo Demeti
+PARCA_KOVA,Kepçe Kovası
+PARCA_BOM,Kaldırma Kolu
+PARCA_HIDROLIK,Hidrolik Silindir
+PARCA_MAKINE_TEKER,Dev Teker
+PARCA_MOTOR_KAPAGI,Motor Kapağı
+PARCA_KABIN_KAPISI,Kabin Kapısı
+PARCA_HIDROLIK_POMPA,Hidrolik Pompa
+PARCA_KARSI_AGIRLIK,Karşı Ağırlık
+PARCA_VAGON_KAPI,Vagon Kapısı
+PARCA_TEKER_TAKIMI,Teker Takımı
+PARCA_MAKAS,Yaprak Makas
+PARCA_TAMPON_TAKIMI,Vagon Tamponu
+PARCA_KANCA,Koşum Kancası
+PARCA_FREN,Hava Freni
+PARCA_JENERATOR,Aks Jeneratörü
+PARCA_CATI_KAPAGI,Çatı Kapağı
+PARCA_PERVANE,Bronz Pervane
+PARCA_CAPA,Çapa
+PARCA_IRGAT,Irgat
+PARCA_ZINCIR,Çapa Zinciri
+PARCA_LUMBOZ,Pirinç Lumbozlar
+PARCA_BABA,Güverte Babası
+PARCA_DIREK,Seyir Direği
+PARCA_BORU_DEMETI,Bakır Borular
+PARCA_GEMI_MOTORU,Gemi Motoru
+PARCA_KLASIK_KAPUT,Klasik Kaput
+PARCA_KLASIK_KAPI,Klasik Kapı
+PARCA_KLASIK_TEKER,Beyaz Yanaklı Teker
+PARCA_KROM_TAMPON,Krom Tampon
+PARCA_KROM_IZGARA,Krom Izgara
+PARCA_KLASIK_FARLAR,Yuvarlak Farlar
+PARCA_KLASIK_MOTOR,Klasik Motor
+PARCA_DERI_KOLTUK,Deri Koltuklar
+YUK_CEKICI,Çekici kasası
+CEKICI_1,Eski çekici
+CEKICI_2,Çift akslı çekici
+CEKICI_3,Ağır kurtarıcı
+CEKICI_4,Dev taşıyıcı
+YUK_CEKICI_MOTOR,Çekici motoru
+CEKICI_MOTOR_1,Yorgun motor
+CEKICI_MOTOR_2,Yenilenmiş motor
+CEKICI_MOTOR_3,Turbo dizel
+CEKICI_MOTOR_4,Yarış canavarı
+YUK_CEKICI_VINC,Çekici vinci
+CEKICI_VINC_1,Halatlı makara
+CEKICI_VINC_2,Katlanır vinç
+CEKICI_VINC_3,Ağır vinç
+ETKI_KAPASITE,Taşıma
+ETKI_YOL_HIZI,Yol hızı
+ETKI_YAKIT,Yakıt gideri
+ETKI_YUKLEME,Yükleme hızı
+ETKI_VINC,Kaldırır
+VINC_0,Tekerlekli araç
+VINC_1,Vagon ve iş makinesi
+VINC_2,Gemi parçası
+GRUP_CEKICI,ÇEKİCİ
+SINIF_HAFIF,Örtülü küçük araç
+SINIF_ORTA,Örtülü orta boy araç
+SINIF_AGIR,Örtülü ağır araç
+SINIF_DEV,Örtülü dev yük
+SONUC_CURUK,Çürük çıktı! Hem eski hem eksik
+SONUC_NORMAL,Fena değil: idare eder bir araç
+SONUC_HAZINE,Hazine! Tertemiz bir araç çıktı
+SONUC_KLASIK,Örtünün altından klasik araba çıktı!
+ILAN_BASLIK,Hurda ilanları
+ILAN_BOSTA,Çekicin boşta: %s taşır
+ILAN_YOLDA,Çekici yolda: %s sonra döner
+ILAN_KAPIDA,Çekici yüklü bekliyor: önce sahayı boşalt
+ILAN_BILGI,%s   %d km   %s
+ILAN_GORMEDEN,Durumu belli değil. Şansına!
+ILAN_DURUM,"%s, %d eksik parça"
+ILAN_TAM,"%s, eksiği yok"
+ILAN_KG,%s çekici gerek
+ILAN_VINC_1,Katlanır vinç gerek
+ILAN_VINC_2,Ağır vinç gerek
+ILAN_NADIR,NADİR
+DUGME_ILAN,İLANLAR
+DUGME_RESTORE,RESTORE ET
+DUGME_RESTORE_TUT,BASILI TUT: RESTORE ET
+RESTORE_BASLIK,Klasik araba
+RESTORE_METIN,Restorasyon %s tutar. Koleksiyoncu bitmiş araca %s öder. Parça parça satarsan yaklaşık %s eder.
+RESTORE_PARA_YOK,Restorasyon için %s gerek
+RESTORE_SATIS,Alıcı: %s
+RESTORE_PRES_METIN,Bu nadir bir klasik. Restore edilirse koleksiyoncu %s öder. Yine de preslensin mi?
+BILDIRIM_YOLA_CIKTI,Çekici yola çıktı
+BILDIRIM_CEKICI_DONDU,Çekicin yükle döndü
+BILDIRIM_NADIR_ILAN,Nadir ilan: klasik araba!
+BILDIRIM_RESTORE_BITTI,Koleksiyoncu bayıldı!
+SEFER_KAPIDA,Çekici yüklü
+IPUCU_KENDI,Çekicin aracı getiriyor
+IPUCU_KLASIK,Klasik araba! Restore et ya da parçala
+IPUCU_RESTORE,Basılı tut: ustan aracı yenilesin
+YUKSELT_YOLDA,Çekici yolda
+SURE_SN,%d sn
+SURE_DK,%d dk %02d sn
+AYAR_SEFER,Çekici seferi: %s
+AYAR_RESTORE,Restore edilen klasik: %s

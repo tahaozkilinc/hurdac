@@ -58,6 +58,20 @@ static func kg(x: float) -> String:
 	return TranslationServer.translate("KG_BIRIMI") % ondalik(x, 1 if x < 100.0 else 0)
 
 
+static func sure(sn: float) -> String:
+	var n := ceili(sn)
+	return TranslationServer.translate("SURE_SN") % n if n < 60 else TranslationServer.translate("SURE_DK") % [n / 60, n % 60]
+
+
+## Yan yana uc dugme sigsin diye ic boslugu daraltir.
+static func dar_kenar(b: Button, bosluk: int) -> void:
+	for d: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var k := b.get_theme_stylebox(d).duplicate() as StyleBoxFlat
+		k.content_margin_left = bosluk
+		k.content_margin_right = bosluk
+		b.add_theme_stylebox_override(d, k)
+
+
 ## Isaretli yuzde: +%5, -%12
 static func yuzde(x: float) -> String:
 	var n := roundi(x * 100.0)
@@ -130,6 +144,14 @@ static func dugme(metin: String, renk: Color, ikon_adi: String = "", boy: int = 
 	b.add_theme_stylebox_override("hover_pressed", basili)
 	b.add_theme_stylebox_override("disabled", kapali)
 	return b
+
+
+## Var olan dugmenin rengini degistirir.
+static func renk_ver(b: Button, renk: Color) -> void:
+	for d: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var k := b.get_theme_stylebox(d) as StyleBoxFlat
+		k.bg_color = renk.darkened(0.10) if d.ends_with("pressed") else renk
+		k.border_color = renk.darkened(0.32)
 
 
 static func resim(ad: String, boy: int, renk: Color = Color.WHITE) -> TextureRect:

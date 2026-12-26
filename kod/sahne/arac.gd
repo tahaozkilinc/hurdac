@@ -28,32 +28,78 @@ var _parlak_malzeme: ShaderMaterial
 var _raf_malzemesi: ShaderMaterial
 ## Lift araci kaldirinca motor vinc kancasina carpmasin diye daha az yukselir.
 var lift_yuksekligi := 0.0
+var _branda: MeshInstance3D
 
 
 func kur(yeni_kayit: AracKaydi) -> void:
 	kayit = yeni_kayit
-	malzeme = AracModeli.arac_malzemesi(kayit.renk, kayit.pas())
+	malzeme = AracModeli.arac_malzemesi(kayit.renk, kayit.pas(), AracTurleri.yukseklik(kayit.tur))
 	_parlak_malzeme = malzeme.duplicate()
 	_parlak_malzeme.set_shader_parameter("parlama", 1.0)
 	_raf_malzemesi = malzeme.duplicate()
 	_govde = MeshInstance3D.new()
-	_govde.mesh = AracModeli.govde()
+	_govde.mesh = AracTurleri.govde(kayit.tur)
 	_govde.material_override = malzeme
 	add_child(_govde)
 	for kimlik: String in kayit.parcalar:
-		if not kayit.uzerinde_mi(kimlik):
-			continue
-		var pivot := parca_yap(kimlik, malzeme)
-		add_child(pivot)
-		_parcalar[kimlik] = pivot
+		if kayit.uzerinde_mi(kimlik):
+			_parca_tak(kimlik)
+
+
+func _parca_tak(kimlik: String) -> Node3D:
+	var pivot := parca_yap(kayit.tur, kimlik, malzeme)
+	add_child(pivot)
+	_parcalar[kimlik] = pivot
+	return pivot
+
+
+func yukseklik() -> float:
+	return AracTurleri.yukseklik(kayit.tur)
+
+
+# --- Branda ve restorasyon --------------------------------------------------------------
+
+## Gormeden alinan arac brandayla gelir.
+func ortu() -> void:
+	_branda = MakineModeli.branda().dugum()
+	add_child(_branda)
+
+
+func ortuyu_ac() -> void:
+	if _branda == null:
+		return
+	var b := _branda
+	_branda = null
+	var t := b.create_tween()
+	t.tween_property(b, "scale", Vector3(1.05, 0.92, 1.05), 0.18)
+	t.tween_property(b, "position", Vector3(-3.4, 2.6, -1.0), 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(b, "rotation", Vector3(0.5, 0.8, 1.3), 0.75)
+	t.parallel().tween_property(b, "scale", Vector3(0.7, 0.25, 0.7), 0.75)
+	t.tween_property(b, "scale", Vector3.ONE * 0.01, 0.2)
+	t.tween_callback(b.queue_free)
+
+
+## Pas silinir, eksik parcalar sirayla yerine oturur. Yeni takilan parca varsa kimligi doner.
+func restore_goster(oran: float) -> String:
+	malzeme.set_shader_parameter("pas", lerpf(kayit.pas(), -0.7, smoothstep(0.1, 0.95, oran)))
+	malzeme.set_shader_parameter("cila", smoothstep(0.45, 1.0, oran))
+	var eksik := kayit.parcalar.keys().filter(func(k: String) -> bool: return kayit.parcalar[k]["eksik"])
+	for i in eksik.size():
+		if oran >= 0.2 + 0.6 * i / eksik.size() and not _parcalar.has(eksik[i]):
+			var p := _parca_tak(eksik[i])
+			var yer := p.position
+			p.position = yer + disari(eksik[i]) * 0.8
+			p.create_tween().tween_property(p, "position", yer, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			return eksik[i]
+	return ""
 
 
 ## Mentesesi orijinde olan tek parca dugumu.
-static func parca_yap(kimlik: String, m: Material) -> Node3D:
+static func parca_yap(tur: String, kimlik: String, m: Material) -> Node3D:
 	var pivot := Node3D.new()
-	pivot.position = AracModeli.YERLESIM[kimlik]["pivot"]
+	pivot.position = AracTurleri.yerlesim(tur, kimlik)["pivot"]
 	var d := MeshInstance3D.new()
-	d.mesh = AracModeli.parca(kimlik)
+	d.mesh = AracTurleri.parca(tur, kimlik)
 	d.material_override = m
 	d.position = -pivot.position
 	pivot.add_child(d)
@@ -61,29 +107,36 @@ static func parca_yap(kimlik: String, m: Material) -> Node3D:
 
 
 func isaret_yeri(kimlik: String) -> Vector3:
-	return to_global(AracModeli.YERLESIM[kimlik]["isaret"])
+	return to_global(AracTurleri.yerlesim(kayit.tur, kimlik)["isaret"])
 
 
 func sivi_isareti(ad: String) -> Vector3:
-	return to_global(AracModeli.SIVI_ISARET[ad])
+	return to_global(AracTurleri.model(kayit.tur).SIVI_ISARET[ad])
 
 
 func sivi_yeri(ad: String) -> Vector3:
-	return to_global(AracModeli.SIVI_YERI[ad])
+	return to_global(AracTurleri.model(kayit.tur).SIVI_YERI[ad])
 
 
 func disari(kimlik: String) -> Vector3:
-	return (AracModeli.YERLESIM[kimlik]["disari"] as Vector3).normalized()
+	return (AracTurleri.yerlesim(kayit.tur, kimlik)["disari"] as Vector3).normalized()
 
 
 ## Ustanin bu is icin duracagi yer (yerde).
 func usta_yeri(kimlik: String) -> Vector3:
 	var y: Vector3
-	if USTA_YERI.has(kimlik):
+	if kayit.tur in ["binek", "taksi"] and USTA_YERI.has(kimlik):
 		y = USTA_YERI[kimlik]
+	elif kayit.sivilar.has(kimlik):
+		var i := AracTurleri.model(kayit.tur).SIVI_ISARET[kimlik] as Vector3
+		y = Vector3(1.55 if i.x >= 0.0 else -1.55, 0, clampf(i.z - 0.6 * signf(i.z), -2.6, 2.6))
+	elif absf(AracTurleri.yerlesim(kayit.tur, kimlik)["isaret"].x) < 0.6:
+		# Ortadaki isler: uctaysa onunde ya da arkasinda, degilse yaninda durur
+		var i: Vector3 = AracTurleri.yerlesim(kayit.tur, kimlik)["isaret"]
+		y = Vector3(1.35, 0, signf(i.z) * 2.75) if absf(i.z) > 1.9 else Vector3(1.55 if i.x >= 0.0 else -1.55, 0, i.z - 0.7)
 	else:
 		# Isin biraz arkasinda dursun ki sokulen parca ekranda gorunsun
-		var i: Vector3 = AracModeli.YERLESIM[kimlik]["isaret"]
+		var i: Vector3 = AracTurleri.yerlesim(kayit.tur, kimlik)["isaret"]
 		y = Vector3(signf(i.x) * 1.55, 0, i.z - 0.95)
 	return Vector3(global_position.x + y.x, 0, global_position.z + y.z)
 
@@ -106,7 +159,7 @@ func _malzeme_ver(kimlik: String, m: Material) -> void:
 func ilerleme_goster(kimlik: String, oran: float, calisiyor: bool) -> void:
 	if not _parcalar.has(kimlik):
 		return
-	var y: Dictionary = AracModeli.YERLESIM[kimlik]
+	var y: Dictionary = AracTurleri.yerlesim(kayit.tur, kimlik)
 	var pivot: Node3D = _parcalar[kimlik]
 	var acilma := smoothstep(0.0, 0.35, oran)
 	var taban := Basis.IDENTITY
@@ -116,7 +169,7 @@ func ilerleme_goster(kimlik: String, oran: float, calisiyor: bool) -> void:
 	if calisiyor:
 		titreme = sin(Time.get_ticks_msec() * 0.045) * (0.006 + 0.014 * oran)
 	var cikis := disari(kimlik) * (0.10 * smoothstep(0.35, 1.0, oran))
-	if kimlik == "motor":
+	if y.has("vinc"):
 		cikis = Vector3(0, (0.95 - lift_yuksekligi * 0.9) * smoothstep(0.45, 1.0, oran), 0)
 		if oran > 0.45:
 			titreme *= 2.0

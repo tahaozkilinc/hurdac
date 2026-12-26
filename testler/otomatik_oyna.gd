@@ -71,6 +71,13 @@ func _oyna() -> void:
 			await _kayit()
 		"uzun":
 			await _uzun()
+		"sefer":
+			await _sefer()
+		"restore":
+			await _restore()
+		_:
+			# a_taksi, a_gemi ...: o araci bastan sona isler
+			await _arac_isle(senaryo.trim_prefix("a_"))
 	print("BITTI senaryo=%s hata=%d cizim=%d ucgen=%d" % [senaryo, hata, en_cok_cizim, en_cok_ucgen])
 	get_tree().quit(1 if hata > 0 else 0)
 
@@ -235,12 +242,12 @@ func _yukselt() -> void:
 	oyun.isletme.gelir_ekle(5000000)
 	await bekle(0.8)
 	await cek("genel_sokum")
-	for ad: String in ["lift", "sivi", "pres", "raf", "forklift", "kasa", "toplama", "aletler", "lift"]:
+	for ad: String in ["lift", "sivi", "pres", "raf", "forklift", "kasa", "toplama", "aletler", "lift", "cekici", "cekici_motor", "cekici_vinc"]:
 		var s: int = oyun.isletme.seviyeler[ad]
 		await dugme("YÜKSELT")
 		await bekle(0.3)
-		await dugme("SÖKÜM" if Veri.yukseltmeler()[ad]["grup"] == "sokum" else "PRES VE DEPO")
-		if ad in ["pres", "forklift"]:
+		await dugme(tr("GRUP_" + str(Veri.yukseltmeler()[ad]["grup"]).to_upper()))
+		if ad in ["pres", "forklift", "cekici_vinc"]:
 			await cek("pencere_" + ad)
 		await dugme(Stil.para(oyun.isletme.yukseltme_bedeli(ad)))
 		denetle(oyun.isletme.seviyeler[ad] == s + 1, ad + " yukseldi")
@@ -287,7 +294,11 @@ func _tam_seviye() -> void:
 		if oyun.isletme.arac.sokulebilir_mi(kimlik):
 			await isaret_tut(kimlik)
 	await isaret_tut("motor", true)
-	await isaret_tut("teker_on_sag", true)
+	# Bazi araclar eksik tekerle gelir
+	for teker in ["teker_on_sag", "teker_arka_sag", "teker_arka_sol"]:
+		if oyun.isletme.arac.sokulebilir_mi(teker):
+			await isaret_tut(teker, true)
+			break
 	await dugme("PRESE GÖNDER")
 	await durum_bekle(Oyun.Durum.PRES, 10)
 	await bekle(0.8)
@@ -343,7 +354,7 @@ func _hurda() -> void:
 	denetle(oyun._ucan_hurda == 0 and oyun._raf._nolar.size() == oyun.isletme.raf.size(), "ucuslar bitti, raf eslesiyor")
 	await cek("kasalar")
 	await durum_bekle(Oyun.Durum.TEKLIF, 15)
-	await dugme_ikon("kamyon")
+	await dugme_ikon("etiket")
 	await bekle(0.4)
 	await cek("depo_dolu")
 	var bakir := oyun.isletme.kalem_degeri("bakir")
@@ -441,9 +452,14 @@ func _uzun() -> void:
 	var sifirlama := 0
 	var son_balya := 0
 	var gercek := Time.get_ticks_msec()
+	if zengin:
+		oyun.isletme.seviyeler["cekici"] = 3
+		oyun.isletme.seviyeler["cekici_vinc"] = 2
+		oyun._ekipman.kur("cekici", 3)
+		oyun._ekipman.kur("cekici_vinc", 2)
 	while gecen < dakika * 60.0 and Time.get_ticks_msec() - gercek < 50000:
 		var once := Engine.get_process_frames()
-		if oyun.durum == Oyun.Durum.PRES and not oyun.arayuz.pencere_acik():
+		if oyun.durum in [Oyun.Durum.PRES, Oyun.Durum.RESTORE] and not oyun.arayuz.pencere_acik():
 			var yer := Vector2(540, 900)
 			bas(yer, true)
 			await bekle(zar.randf_range(0.5, 4.0))
@@ -488,6 +504,171 @@ func _uzun() -> void:
 	denetle(toplam_balya >= 3, "uzun kosu takilmadan surdu")
 	oyun._kayit.sil()
 	oyun._kayit = null
+
+
+## Listenin basina istenen ilani koyar; sinif verilirse arac gormeden alinir.
+func _ilan_koy(tur: String, sinif: String = "", sonuc: String = "") -> void:
+	var l := oyun.isletme.ilanlar
+	var k := AracKaydi.uret(tur, l.zar)
+	l.liste.pop_back()
+	l._kaydet(k, k.istenen, AracKaydi.tur_agirligi(tur), int(k.tanim()["ilan"]["vinc"]), k.tanim()["ilan"]["km"], sinif, sonuc, false)
+	l.liste.push_front(l.liste.pop_back())
+	l.degisti.emit()
+
+
+func _cekici_seviyesi(n: int) -> void:
+	for ad: String in ["cekici", "cekici_motor", "cekici_vinc"]:
+		oyun.isletme.seviyeler[ad] = mini(n, Isletme.seviye_listesi(ad).size() - 1)
+		oyun._ekipman.kur(ad, oyun.isletme.seviyeler[ad])
+
+
+## Ilk ilani alir, yolu hizlandirir, yuk sahaya inene kadar bekler.
+func _getir(resim: bool) -> void:
+	await dugme_ikon("ilan")
+	await bekle(0.4)
+	if resim:
+		await cek("ilanlar")
+	var ilan := oyun.isletme.ilanlar.liste[0]
+	var para := oyun.isletme.para
+	var bedel := oyun.isletme.ilan_bedeli(ilan)
+	await dugme(Stil.para(bedel))
+	denetle(oyun.isletme.para == para - bedel and oyun.isletme.ilanlar.yolda_mi() and not oyun.arayuz.pencere_acik(), "ilan alindi, cekici yola cikti")
+	if resim:
+		await bekle(1.1)
+		await cek("yola_cikis")
+	while oyun._kendi.mesgul:
+		await bekle(0.1)
+	denetle(not oyun._kendi.visible, "cekici sahneden cikti")
+	if resim:
+		await cek("yolda")
+		await dugme_ikon("ilan")
+		await bekle(0.4)
+		await cek("ilan_yolda")
+		await dugme("Kapat")
+	oyun.isletme.zaman_ilerlet(oyun.isletme.ilanlar.sefer["kalan"] - 0.2)
+	var t := 0.0
+	while not oyun._yuk_hazir and t < 15.0:
+		await bekle(0.1)
+		t += 0.1
+	denetle(oyun._yuk_hazir and oyun._kendi.visible, "cekici yuklu dondu (%.1f sn)" % t)
+	await bekle(0.3)
+	if resim:
+		await cek("donus")
+	await dugme("Geç")
+	t = 0.0
+	while oyun.durum != Oyun.Durum.INIYOR and t < 20.0:
+		await bekle(0.1)
+		t += 0.1
+	await bekle(1.6)
+	if resim:
+		await cek("iniyor")
+	await durum_bekle(Oyun.Durum.SOKUM, 15)
+	denetle(oyun.isletme.arac == ilan["arac"], "sahadaki arac ilandaki arac")
+
+
+func _sefer() -> void:
+	oyun.isletme.gelir_ekle(500000)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await bekle(0.8)
+	_ilan_koy("taksi", "SINIF_HAFIF", "SONUC_HAZINE")
+	await _getir(true)
+	await bekle(0.4)
+	await cek("acildi")
+	var t := 0.0
+	while oyun._kendi.mesgul and t < 10.0:
+		await bekle(0.1)
+		t += 0.1
+	denetle(oyun._kendi.position.distance_to(Yerler.CEKICI_PARK) < 0.05 and not oyun._yol_mesgul, "cekici cebine dondu")
+	await bekle(1.0)
+	await cek("sokum")
+
+
+## Klasik: brandadan cikar, restore edilir, koleksiyoncuya gider.
+func _restore() -> void:
+	oyun.isletme.gelir_ekle(900000)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	_ilan_koy("klasik")
+	oyun.isletme.ilanlar.liste[0]["arac"].parcalar["krom_tampon_on"]["eksik"] = true
+	await _getir(false)
+	await bekle(1.5)
+	await cek("klasik")
+	await dugme("PRESE GÖNDER")
+	await bekle(0.3)
+	await cek("pres_uyari")
+	denetle(oyun.durum == Oyun.Durum.SOKUM and oyun.arayuz.pencereler.acik == "onay", "klasik preslenmeden once soruldu")
+	await dugme("Vazgeç")
+	await bekle(0.3)
+	await dugme("RESTORE ET")
+	await bekle(0.3)
+	await cek("restore_onay")
+	var para := oyun.isletme.para
+	var bedel := oyun.isletme.arac.restore_bedeli()
+	var satis := oyun.isletme.arac.restore_satisi()
+	await _dugmeye_bas(oyun.arayuz.pencereler._onay_evet, "RESTORE ET")
+	denetle(oyun.durum == Oyun.Durum.RESTORE and oyun.isletme.para == para - bedel, "restorasyon basladi")
+	await bekle(1.0)
+	var yer := _dugme_bul("BASILI TUT").get_global_rect().get_center()
+	bas(yer, true)
+	await bekle(3.2)
+	await cek("restore_orta")
+	bas(yer, false)
+	var o := oyun.isletme.arac.restore
+	await bekle(0.5)
+	denetle(is_equal_approx(o, oyun.isletme.arac.restore) and o > 0.2, "birakinca durdu: %.2f" % o)
+	bas(yer, true)
+	var t := 0.0
+	while oyun.durum == Oyun.Durum.RESTORE and t < 15.0:
+		await bekle(0.1)
+		t += 0.1
+	bas(yer, false)
+	denetle(oyun.isletme.para == para - bedel + satis and oyun.isletme.istatistik["restore"] == 1, "koleksiyoncu odedi")
+	await bekle(0.4)
+	await cek("bitti")
+	await bekle(2.9)
+	await cek("gidiyor")
+	await durum_bekle(Oyun.Durum.TEKLIF, 20)
+
+
+## Buyuk araclar: her sivi ve parca ekrandan ulasilabilir olmali, pres hepsini alabilmeli.
+func _arac_isle(tur: String) -> void:
+	oyun.isletme.gelir_ekle(2000000)
+	_cekici_seviyesi(3)
+	oyun.isletme.seviyeler["raf"] = 2
+	oyun._ekipman.kur("raf", 2)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	_ilan_koy(tur)
+	for kimlik: String in oyun.isletme.ilanlar.liste[0]["arac"].parcalar:
+		oyun.isletme.ilanlar.liste[0]["arac"].parcalar[kimlik]["eksik"] = false
+	await _getir(false)
+	await bekle(1.0)
+	await cek("sahada")
+	for ad: String in oyun.isletme.arac.dolu_sivilar():
+		await isaret_tut(ad, true)
+	denetle(oyun.isletme.arac.dolu_sivilar().is_empty(), "sivilar bosaldi")
+	var n := 0
+	while oyun.isletme.arac.kalan_parca_sayisi() > 0 and n < 25:
+		n += 1
+		var l := oyun.isletme.arac.sokulebilirler()
+		var secilen := l[0]
+		for k in l:
+			if not _isaret(k).is_empty():
+				secilen = k
+				break
+		var once := oyun.isletme.arac.kalan_parca_sayisi()
+		await isaret_tut(secilen, n % 3 == 1)
+		if oyun.isletme.arac.kalan_parca_sayisi() == once:
+			break
+		if n == 6:
+			await cek("yarim")
+	denetle(oyun.isletme.arac.kalan_parca_sayisi() == 0, "butun parcalar sokuldu")
+	await cek("bos")
+	await dugme("PRESE GÖNDER")
+	await durum_bekle(Oyun.Durum.PRES, 8)
+	await bekle(0.8)
+	await cek("pres")
+	await _presle()
+	await bekle(1.3)
+	await cek("balya")
 
 
 func _pazarlik() -> void:

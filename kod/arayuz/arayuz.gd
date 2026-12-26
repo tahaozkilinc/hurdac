@@ -10,6 +10,7 @@ signal geri_basildi
 signal diger_yan_basildi
 signal prese_basildi
 signal pres_tutuldu(basili: bool)
+signal restore_basildi
 signal pencere_istendi(ad: String)
 
 var dokunma: DokunmaAlani
@@ -35,7 +36,7 @@ var _kose: VBoxContainer
 var _rozetler: Array[PanelContainer] = []
 
 var _t_baslik: Label
-var _t_renk: ColorRect
+var _t_renk: TextureRect
 var _t_fiyat: Label
 var _t_bilgi: GridContainer
 var _t_al: Button
@@ -51,6 +52,11 @@ var _p_kg: Label
 var _p_ilerleme: ProgressBar
 var _p_dugme: Button
 var _g_arac: Button
+var _s_restore: Button
+var _r_ilerleme: ProgressBar
+var _r_yazi: Label
+var _sefer: Button
+var _sefer_yazi: String = "-"
 
 
 func _ready() -> void:
@@ -67,6 +73,7 @@ func _ready() -> void:
 	_teklif_kur()
 	_sokum_kur()
 	_pres_kur()
+	_restore_kur()
 	_kose_kur()
 	pencereler = Pencereler.new()
 	_kok.add_child(pencereler)
@@ -100,6 +107,7 @@ func _yerlestir() -> void:
 	_ust.size = Vector2(ust_en, 84)
 	_ipucu.offset_top = 132 + g.x
 	_surum.position = Vector2(_ust.position.x + 12, 116 + g.x)
+	_sefer.position = Vector2(_ust.position.x, 200 + g.x)
 	_bildirim.offset_top = 230 + g.x
 	for ad: String in _paneller:
 		_panel_yeri(ad)
@@ -136,12 +144,12 @@ func panel_yap(ad: String, kok: Control, kutulu: bool = true) -> VBoxContainer:
 	return v
 
 
-## Alttaki paneli degistirir: "", genel, teklif, sokum, pres
+## Alttaki paneli degistirir: "", genel, teklif, sokum, pres, restore
 func panel_ac(ad: String) -> void:
 	if _acik_panel == ad:
 		return
 	_acik_panel = ad
-	for p: String in ["genel", "teklif", "sokum", "pres"]:
+	for p: String in ["genel", "teklif", "sokum", "pres", "restore"]:
 		_paneller[p].visible = p == ad
 	_kose.visible = ad == "teklif"
 	if ad != "":
@@ -194,9 +202,29 @@ func _ust_kur() -> void:
 	_ust.add_child(ayar)
 	_surum = Stil.yazi("", 24, Color(1, 1, 1, 0.6), false)
 	_kok.add_child(_surum)
+	# Cekici yoldayken ya da yukuyle beklerken gorunen dugme
+	_sefer = Stil.dugme("", Color(0.20, 0.23, 0.30), "kamyon", 34, 84)
+	_sefer.visible = false
+	_sefer.pressed.connect(pencere_istendi.emit.bind("ilan"))
+	_kok.add_child(_sefer)
 	_ipucu = _serit(Color(Stil.KOYU, 0.80), 36)
 	_ipucu_yazi = _ipucu.get_child(0)
 	_ipucu.visible = false
+
+
+## Cekicinin durumu: yoldaysa kalan sure, donduyse bekledigi yazar.
+func sefer_goster(i: Ilanlar) -> void:
+	var y := ""
+	if i.yolda_mi():
+		y = Stil.sure(i.sefer["kalan"])
+	elif i.yuk_hazir_mi():
+		y = tr("SEFER_KAPIDA")
+	if y == _sefer_yazi:
+		return
+	_sefer_yazi = y
+	_sefer.visible = y != ""
+	_sefer.text = y
+	_sefer.reset_size()
 
 
 func _serit(renk: Color, boy: int) -> PanelContainer:
@@ -313,8 +341,9 @@ func _genel_kur() -> void:
 	v.add_child(_g_arac)
 	var h := Stil.yatay(20)
 	v.add_child(h)
-	for t: Array in [["DUGME_SAT", Stil.YESIL, "kamyon", "satis"], ["DUGME_YUKSELT", Stil.MAVI, "yukselt", "yukselt"]]:
-		var b := Stil.dugme(tr(t[0]), t[1], t[2], 48, 132)
+	for t: Array in [["DUGME_SAT", Stil.YESIL, "etiket", "satis"], ["DUGME_ILAN", Color(0.93, 0.52, 0.20), "ilan", "ilan"], ["DUGME_YUKSELT", Stil.MAVI, "yukselt", "yukselt"]]:
+		var b := Stil.dugme(tr(t[0]), t[1], t[2], 40, 132)
+		Stil.dar_kenar(b, 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(pencere_istendi.emit.bind(t[3]))
 		h.add_child(b)
@@ -327,7 +356,7 @@ func _kose_kur() -> void:
 	_kose = Stil.dikey(16)
 	_kose.visible = false
 	_kok.add_child(_kose)
-	for t: Array in [["yukselt", Stil.MAVI, "yukselt"], ["kamyon", Stil.YESIL, "satis"]]:
+	for t: Array in [["yukselt", Stil.MAVI, "yukselt"], ["ilan", Color(0.93, 0.52, 0.20), "ilan"], ["etiket", Stil.YESIL, "satis"]]:
 		var b := _ikon_dugmesi(t[0], 124, 56, t[1])
 		b.pressed.connect(pencere_istendi.emit.bind(t[2]))
 		_kose.add_child(b)
@@ -368,9 +397,7 @@ func _teklif_kur() -> void:
 	var renk_kutu := PanelContainer.new()
 	renk_kutu.add_theme_stylebox_override("panel", Stil.kutu(Stil.KOYU2, 20, 12, 12))
 	renk_kutu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_t_renk = ColorRect.new()
-	_t_renk.custom_minimum_size = Vector2(70, 70)
-	_t_renk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_t_renk = Stil.resim("arac_binek", 84)
 	renk_kutu.add_child(_t_renk)
 	ust.add_child(renk_kutu)
 	var yazilar := Stil.dikey(-8)
@@ -406,7 +433,8 @@ func _teklif_kur() -> void:
 func teklif_goster(pazarlik: Pazarlik, para: int, preslenmis_deger: int, stok_var: bool) -> void:
 	var a := pazarlik.arac
 	_t_baslik.text = tr(a.tanim()["ad"])
-	_t_renk.color = a.renk
+	_t_renk.texture = Stil.ikon("arac_" + a.tur)
+	_t_renk.modulate = a.renk.lightened(0.25)
 	if a.istenen <= 0:
 		_t_fiyat.text = tr("TEKLIF_BEDAVA")
 	elif pazarlik.tur_sayisi == 0:
@@ -480,6 +508,9 @@ func _sokum_kur() -> void:
 	orta.add_child(_s_bilgi)
 	_s_sivilar = Stil.yatay(10)
 	orta.add_child(_s_sivilar)
+	_s_restore = Stil.dugme(tr("DUGME_RESTORE"), Stil.YESIL, "yildiz", 46, 120)
+	_s_restore.pressed.connect(restore_basildi.emit)
+	v.add_child(_s_restore)
 	var alt := Stil.yatay(16)
 	v.add_child(alt)
 	var geri := _ikon_dugmesi("geri")
@@ -496,6 +527,7 @@ func _sokum_kur() -> void:
 
 ## Tutulan is yoksa aracin ozetini, varsa isin ilerlemesini yazar.
 func sokum_goster(a: AracKaydi, kimlik: String, sivi: bool) -> void:
+	_s_restore.visible = a.restore_edilebilir_mi()
 	if kimlik == "":
 		var n := a.kalan_parca_sayisi()
 		_s_ad.text = tr("SOKUM_KALAN") % n if n > 0 else tr("SOKUM_BOS")
@@ -549,6 +581,28 @@ func _pres_kur() -> void:
 func pres_goster(oran: float, kg: int) -> void:
 	_p_ilerleme.value = oran
 	_p_kg.text = tr("PRES_KG") % kg
+
+
+func _restore_kur() -> void:
+	var v := panel_yap("restore", _kok)
+	var h := Stil.yatay(16)
+	v.add_child(h)
+	var b := Stil.yazi(tr("RESTORE_BASLIK"), 46)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(b)
+	_r_yazi = Stil.yazi("", 38, Stil.SARI)
+	h.add_child(_r_yazi)
+	_r_ilerleme = Stil.ilerleme(Stil.YESIL, 44)
+	v.add_child(_r_ilerleme)
+	var d := Stil.dugme(tr("DUGME_RESTORE_TUT"), Stil.YESIL, "yildiz", 46, 160)
+	d.button_down.connect(func() -> void: pres_tutuldu.emit(true))
+	d.button_up.connect(func() -> void: pres_tutuldu.emit(false))
+	v.add_child(d)
+
+
+func restore_goster(oran: float, satis: int) -> void:
+	_r_ilerleme.value = oran
+	_r_yazi.text = tr("RESTORE_SATIS") % Stil.para(satis)
 
 
 # --- Pencereler ------------------------------------------------------------------------

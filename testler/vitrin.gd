@@ -24,7 +24,7 @@ func _ready() -> void:
 	var pas := AracModeli.arac_malzemesi(Color("#3f6f9e"), 0.4)
 	for i in is_.raf_kapasitesi():
 		var kimlik: String = AracModeli.YERLESIM.keys()[(i * 7) % AracModeli.YERLESIM.size()]
-		var pr := Arac.parca_yap(kimlik, pas)
+		var pr := Arac.parca_yap("binek", kimlik, pas)
 		add_child(pr)
 		ek.raf.yerlestir(pr, AracModeli.YERLESIM[kimlik]["disari"], i, true)
 	for i in is_.balya_kapasitesi():
@@ -32,9 +32,9 @@ func _ready() -> void:
 	for i in 3:
 		_koy(MakineModeli.varil(Color.html(["#e8a33a", "#3a2a1c", "#3fc48a"][i])), Yerler.VARILLER + Vector3(i * 0.75, 0, 0))
 	_koy(MakineModeli.motor_vinci(), Yerler.VINC_PARK).rotation.y = Yerler.VINC_ACI
-	var kmy := _koy(MakineModeli.kamyon(Color(0.86, 0.48, 0.16)), Yerler.CEKICI_BOSALTMA)
+	var kmy := _koy(MakineModeli.kamyon(Cekici.RENK), Yerler.CEKICI_BOSALTMA)
 	kmy.add_child(MakineModeli.tepe_lambasi().dugum())
-	var kasa := MakineModeli.kayar_kasa(Color(0.86, 0.48, 0.16)).dugum()
+	var kasa := MakineModeli.kayar_kasa(Cekici.RENK).dugum()
 	kasa.position = Vector3(0, 0.95, 0)
 	kmy.add_child(kasa)
 	var kmy2 := _koy(MakineModeli.kamyon(Color(0.25, 0.42, 0.62)), Yerler.ALICI_DURAK + Vector3(8, 0, 0))
@@ -52,14 +52,14 @@ func _ready() -> void:
 	add_child(a)
 	ek.lift.kaldir(a, true)
 	var d := MeshInstance3D.new()
-	d.mesh = AracModeli.govde()
+	d.mesh = AracTurleri.govde("binek")
 	d.material_override = m
 	a.add_child(d)
 	for kimlik: String in AracModeli.YERLESIM:
 		if kimlik.begins_with("kapi_on") and gorunum == "usta":
 			continue
 		var p := MeshInstance3D.new()
-		p.mesh = AracModeli.parca(kimlik)
+		p.mesh = AracTurleri.parca("binek", kimlik)
 		p.material_override = m
 		a.add_child(p)
 	var k := Camera3D.new()

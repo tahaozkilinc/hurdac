@@ -3,7 +3,7 @@ extends Node3D
 ## Balya presi. ayarla(0..1): once plaka iner, sonra yan duvarlar ve kapaklar sikistirir.
 
 const TEMEL := Yerler.VAGONET_Y
-const PLAKA_UST := 2.42
+const PLAKA_UST := 2.62
 const EZIK := 0.52
 const BALYA_BOY := 0.74
 
@@ -14,6 +14,7 @@ var _sol: MeshInstance3D
 var _on: MeshInstance3D
 var _arka: MeshInstance3D
 var _oran := 0.0
+var _yukseklik := 1.46
 
 
 func _ready() -> void:
@@ -44,10 +45,12 @@ func ayarla(oran: float, arac: Arac) -> void:
 	var inis := smoothstep(0.0, 0.10, oran)
 	var a := clampf((oran - 0.10) / 0.50, 0.0, 1.0)
 	var b := smoothstep(0.62, 1.0, oran)
+	if arac != null:
+		_yukseklik = arac.yukseklik()
 	# Plaka: hizli yaklasma, sonra ezme, en son balya yuksekligine geri kabarma
-	var y := lerpf(PLAKA_UST, TEMEL + 1.50, inis)
+	var y := lerpf(PLAKA_UST, TEMEL + _yukseklik + 0.04, inis)
 	if a > 0.0:
-		y = TEMEL + lerpf(1.50, EZIK, a)
+		y = TEMEL + lerpf(_yukseklik + 0.04, EZIK, a)
 	y += (BALYA_BOY - EZIK) * b
 	_plaka.position = Vector3(0, y, 0)
 	_sag.position = Vector3(lerpf(1.28, 0.56, b), TEMEL, 0)

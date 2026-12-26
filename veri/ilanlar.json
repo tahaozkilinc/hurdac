@@ -1,0 +1,28 @@
+{
+	"adet": 4,
+	"yenileme_sn": 60,
+	"omur_sn": [200, 420],
+	"nadir_omur_sn": 300,
+	"alinabilir_en_az": 2,
+	"dusuk_arac_carpani": 0.6,
+	"km_sn": 1.7,
+	"yukleme_sn": 14,
+	"yakit_tl_km": 28,
+	"gelen_araclar": { "binek": 64, "taksi": 24, "minibus": 12 },
+	"ilk_binek_sayisi": 2,
+	"gormeden": {
+		"ihtimal": 0.3,
+		"fiyat_orani": [0.52, 0.64],
+		"siniflar": [
+			{ "ad": "SINIF_HAFIF", "turler": { "binek": 46, "taksi": 44, "klasik": 10 } },
+			{ "ad": "SINIF_ORTA", "turler": { "taksi": 32, "minibus": 58, "klasik": 10 } },
+			{ "ad": "SINIF_AGIR", "turler": { "minibus": 25, "kamyon": 69, "klasik": 6 } },
+			{ "ad": "SINIF_DEV", "turler": { "kamyon": 40, "ismakinesi": 40, "vagon": 20 } }
+		],
+		"sonuclar": [
+			{ "ad": "SONUC_CURUK", "agirlik": 40, "genel": [0.0, 0.2], "eksik": 0.42, "govde": 0.72 },
+			{ "ad": "SONUC_NORMAL", "agirlik": 38, "genel": [0.25, 0.75], "eksik": 0.08, "govde": 1.0 },
+			{ "ad": "SONUC_HAZINE", "agirlik": 22, "genel": [0.85, 1.0], "eksik": 0.0, "govde": 1.0 }
+		]
+	}
+}

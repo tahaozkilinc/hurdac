@@ -73,5 +73,34 @@
 			{ "ad": "TOPLAMA_3", "bedel": 60000, "tl_saat": 4000 },
 			{ "ad": "TOPLAMA_4", "bedel": 200000, "tl_saat": 9000 }
 		]
+	},
+	"cekici": {
+		"grup": "cekici", "ad": "YUK_CEKICI", "ikon": "kamyon",
+		"goster": [["kapasite_kg", "ETKI_KAPASITE", "kg"]],
+		"seviyeler": [
+			{ "ad": "CEKICI_1", "bedel": 0, "kapasite_kg": 1300 },
+			{ "ad": "CEKICI_2", "bedel": 25000, "kapasite_kg": 2000 },
+			{ "ad": "CEKICI_3", "bedel": 120000, "kapasite_kg": 4500 },
+			{ "ad": "CEKICI_4", "bedel": 380000, "kapasite_kg": 9000 }
+		]
+	},
+	"cekici_motor": {
+		"grup": "cekici", "ad": "YUK_CEKICI_MOTOR", "ikon": "hiz",
+		"goster": [["yol_hizi", "ETKI_YOL_HIZI", "kat"], ["yakit_carpani", "ETKI_YAKIT", "yuzde"]],
+		"seviyeler": [
+			{ "ad": "CEKICI_MOTOR_1", "bedel": 0, "yol_hizi": 1.0, "yakit_carpani": 1.0 },
+			{ "ad": "CEKICI_MOTOR_2", "bedel": 18000, "yol_hizi": 1.3, "yakit_carpani": 0.9 },
+			{ "ad": "CEKICI_MOTOR_3", "bedel": 90000, "yol_hizi": 1.7, "yakit_carpani": 0.8 },
+			{ "ad": "CEKICI_MOTOR_4", "bedel": 260000, "yol_hizi": 2.3, "yakit_carpani": 0.65 }
+		]
+	},
+	"cekici_vinc": {
+		"grup": "cekici", "ad": "YUK_CEKICI_VINC", "ikon": "vinc",
+		"goster": [["yukleme_hizi", "ETKI_YUKLEME", "kat"], ["vinc", "ETKI_VINC", "vinc"]],
+		"seviyeler": [
+			{ "ad": "CEKICI_VINC_1", "bedel": 0, "yukleme_hizi": 1.0, "vinc": 0 },
+			{ "ad": "CEKICI_VINC_2", "bedel": 70000, "yukleme_hizi": 1.6, "vinc": 1 },
+			{ "ad": "CEKICI_VINC_3", "bedel": 300000, "yukleme_hizi": 2.5, "vinc": 2 }
+		]
 	}
 }

@@ -6,10 +6,11 @@ extends Control
 signal satis_secildi(kalemler: Array[String])
 signal ayir_secildi(nolar: Array[int])
 signal yukselt_secildi(ad: String)
+signal ilan_secildi(no: int)
 signal yeni_oyun_secildi
 
 const RAF_SAYFASI := 6
-const GRUPLAR: Array[String] = ["sokum", "isleme"]
+const GRUPLAR: Array[String] = ["sokum", "isleme", "cekici"]
 
 var isletme: Isletme
 ## Alici kamyonu yoldayken yeni satis baslatilamaz.
@@ -30,6 +31,11 @@ var _raf_hepsi: Button
 var _yuk_sekmeler: Dictionary = {}
 var _yuk_liste: VBoxContainer
 var _yuk_grup := "sokum"
+var _ilan_durum: Label
+var _ilan_ilerleme: ProgressBar
+var _ilan_satirlari: Array[Dictionary] = []
+var _ilan_saati := 0.0
+var _cekici_mesgul := false
 var _ayar_metin: Label
 var _onay_baslik: Label
 var _onay_metin: Label
@@ -53,6 +59,7 @@ func kur(ara: Arayuz) -> void:
 	_satis_kur()
 	_raf_kur()
 	_yukselt_kur()
+	_ilan_kur()
 	_ayar_kur()
 	_onay_kur()
 	_donus_kur()
@@ -84,6 +91,8 @@ func yenile() -> void:
 			_raf_yaz()
 		"yukselt":
 			_yukselt_yaz()
+		"ilan":
+			_ilan_yaz()
 		"ayar":
 			_ayar_yaz()
 
@@ -293,7 +302,8 @@ func _yukselt_kur() -> void:
 	var ust := Stil.yatay(16)
 	v.add_child(ust)
 	for g in GRUPLAR:
-		var b := Stil.dugme("", Stil.GRI, "", 40, 108)
+		var b := Stil.dugme("", Stil.GRI, "", 33, 108)
+		Stil.dar_kenar(b, 8)
 		b.pressed.connect(func() -> void:
 			_yuk_grup = g
 			_yukselt_yaz())
@@ -343,6 +353,10 @@ func _yukselt_karti(ad: String) -> void:
 		var e := Stil.yatay(10)
 		o.add_child(e)
 		e.add_child(Stil.yazi(tr(g[1]), 32, Stil.YAZI_SOLUK, false))
+		if g[2] == "vinc" and not son:
+			# Yazi uzun: yalniz yeni kazanilan yazilir
+			e.add_child(Stil.yazi(_etki_yazisi(liste[s + 1][g[0]], g[2]), 33, Stil.SARI))
+			continue
 		e.add_child(Stil.yazi(_etki_yazisi(liste[s][g[0]], g[2]), 33))
 		if not son and liste[s][g[0]] != liste[s + 1][g[0]]:
 			e.add_child(_ortada(Stil.resim("ileri", 20, Stil.YAZI_SOLUK)))
@@ -356,6 +370,10 @@ func _yukselt_karti(ad: String) -> void:
 	var b := Stil.dugme(Stil.para(isletme.yukseltme_bedeli(ad)), Stil.SARI, "", 38, 108)
 	b.custom_minimum_size.x = 262
 	b.disabled = not isletme.yukseltilebilir_mi(ad)
+	if ad.begins_with("cekici") and _cekici_disarida():
+		b.text = tr("YUKSELT_YOLDA")
+		b.add_theme_font_size_override("font_size", 32)
+		b.disabled = true
 	b.pressed.connect(func() -> void: yukselt_secildi.emit(ad))
 	h.add_child(_ortada(b))
 
@@ -370,9 +388,112 @@ func _etki_yazisi(deger: float, tip: String) -> String:
 			return Stil.kg(deger)
 		"para":
 			return Stil.para(int(deger))
+		"vinc":
+			return tr("VINC_%d" % int(deger))
 		"var":
 			return tr("ETKI_VAR") if deger > 0.0 else tr("ETKI_YOK")
 	return Stil.sayi(int(deger))
+
+
+# --- Ilanlar ---------------------------------------------------------------------------------
+
+func _cekici_disarida() -> bool:
+	return _cekici_mesgul or not isletme.ilanlar.sefer.is_empty()
+
+
+## Oyun her karede bildirir; acik ilan penceresindeki sure saniyede birkac kez tazelenir.
+func cekici_durumu(mesgul: bool) -> void:
+	var degisti := mesgul != _cekici_mesgul
+	_cekici_mesgul = mesgul
+	_ilan_saati += get_process_delta_time()
+	if degisti or (acik == "ilan" and _ilan_saati > 0.25):
+		_ilan_saati = 0.0
+		if acik in ["ilan", "yukselt"]:
+			yenile()
+
+
+func _ilan_kur() -> void:
+	var v := _ara.panel_yap("ilan", self)
+	v.add_child(Stil.yazi(tr("ILAN_BASLIK"), 52))
+	_ilan_durum = Stil.yazi("", 36, Stil.YAZI_SOLUK, false)
+	v.add_child(_ilan_durum)
+	_ilan_ilerleme = Stil.ilerleme(Stil.SARI, 22)
+	v.add_child(_ilan_ilerleme)
+	var liste := Stil.dikey(12)
+	v.add_child(liste)
+	for n in int(Veri.ilanlar()["adet"]):
+		var h := _satir(liste, 12)
+		var s := {"satir": h.get_parent(), "no": -1}
+		s["ikon"] = Stil.resim("arac_binek", 104)
+		h.add_child(_ortada(s["ikon"]))
+		var o := Stil.dikey(-8)
+		h.add_child(_genis(o))
+		s["ad"] = Stil.yazi("", 40)
+		s["bilgi"] = Stil.yazi("", 32, Stil.YAZI_SOLUK, false)
+		s["durum"] = Stil.yazi("", 32)
+		for l: String in ["ad", "bilgi", "durum"]:
+			(s[l] as Label).clip_text = true
+			(s[l] as Label).text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			o.add_child(s[l])
+		var b := Stil.dugme("", Stil.YESIL, "", 38, 108)
+		b.custom_minimum_size.x = 290
+		Stil.dar_kenar(b, 12)
+		b.pressed.connect(func() -> void: ilan_secildi.emit(s["no"]))
+		h.add_child(_ortada(b))
+		s["dugme"] = b
+		_ilan_satirlari.append(s)
+	v.add_child(_kapat_dugmesi())
+
+
+func _ilan_yaz() -> void:
+	var l := isletme.ilanlar
+	_ilan_ilerleme.modulate.a = 1.0 if l.yolda_mi() else 0.0
+	if l.yolda_mi():
+		_ilan_durum.text = tr("ILAN_YOLDA") % Stil.sure(l.sefer["kalan"])
+		_ilan_ilerleme.value = 1.0 - l.sefer["kalan"] / l.sefer["toplam"]
+	elif l.yuk_hazir_mi():
+		_ilan_durum.text = tr("ILAN_KAPIDA")
+	else:
+		_ilan_durum.text = tr("ILAN_BOSTA") % Stil.kg(isletme.cekici_kapasitesi())
+	for n in _ilan_satirlari.size():
+		var s := _ilan_satirlari[n]
+		# Satir gorunmese de yerini korur ki pencere ziplamasin
+		s["satir"].modulate.a = 1.0 if n < l.liste.size() else 0.0
+		(s["dugme"] as Button).disabled = n >= l.liste.size()
+		if n >= l.liste.size():
+			s["no"] = -1
+			continue
+		_ilan_satiri(s, l.liste[n])
+
+
+func _ilan_satiri(s: Dictionary, i: Dictionary) -> void:
+	s["no"] = i["no"]
+	var a: AracKaydi = i["arac"]
+	var gizli: bool = i["sinif"] != ""
+	var klasik := not gizli and a.tanim().has("restore")
+	(s["ikon"] as TextureRect).texture = Stil.ikon("arac_" + ("gizli" if gizli else a.tur))
+	(s["ikon"] as TextureRect).modulate = Color(0.62, 0.82, 0.78) if gizli else (Stil.SARI if klasik else a.renk.lightened(0.35))
+	s["ad"].text = tr(i["sinif"]) if gizli else tr(a.tanim()["ad"])
+	s["ad"].add_theme_color_override("font_color", Stil.SARI if klasik else Stil.YAZI)
+	s["bilgi"].text = tr("ILAN_BILGI") % [Stil.kg(i["kg"] if gizli else a.kalan_kg()), i["km"], Stil.sure(isletme.sefer_suresi(i))]
+	if gizli:
+		s["durum"].text = tr("ILAN_GORMEDEN")
+		s["durum"].add_theme_color_override("font_color", Stil.SARI)
+	else:
+		var eksik := a.eksik_sayisi()
+		var ort := a.genel_durum()
+		s["durum"].text = tr("ILAN_TAM") % Stil.durum_yazisi(ort) if eksik == 0 else tr("ILAN_DURUM") % [Stil.durum_yazisi(ort), eksik]
+		s["durum"].add_theme_color_override("font_color", Stil.durum_rengi(ort))
+	var b: Button = s["dugme"]
+	var engel := isletme.ilan_engeli(i)
+	b.disabled = engel != "" or _cekici_mesgul
+	var metin := Stil.para(isletme.ilan_bedeli(i))
+	if engel == "kg":
+		metin = tr("ILAN_KG") % Stil.kg(ceilf(i["kg"] / 100.0) * 100.0)
+	elif engel == "vinc":
+		metin = tr("ILAN_VINC_%d" % i["vinc"])
+	b.text = metin
+	b.add_theme_font_size_override("font_size", 27 if engel in ["kg", "vinc"] else 38)
 
 
 # --- Ayarlar, onay, donus -------------------------------------------------------------------------
@@ -400,6 +521,8 @@ func _ayar_yaz() -> void:
 		tr("AYAR_ARAC") % Stil.sayi(i["arac"]),
 		tr("AYAR_PARCA") % Stil.sayi(i["parca"]),
 		tr("AYAR_SATIS") % Stil.para(i["satis"]),
+		tr("AYAR_SEFER") % Stil.sayi(i["sefer"]),
+		tr("AYAR_RESTORE") % Stil.sayi(i["restore"]),
 	])
 
 
@@ -425,12 +548,14 @@ func _onay_kur() -> void:
 	d.add_child(_genis(_onay_evet))
 
 
-func onay(baslik: String, metin: String, hayir: String, hayir_ikonu: String, evet: String, olay: Callable) -> void:
+func onay(baslik: String, metin: String, hayir: String, hayir_ikonu: String, evet: String, olay: Callable, evet_rengi: Color = Stil.KIRMIZI) -> void:
 	_onay_baslik.text = baslik
 	_onay_metin.text = metin
 	_onay_hayir.text = hayir
 	_onay_hayir.icon = Stil.ikon(hayir_ikonu) if hayir_ikonu != "" else null
 	_onay_evet.text = evet
+	Stil.renk_ver(_onay_evet, evet_rengi)
+	Stil.renk_ver(_onay_hayir, Stil.YESIL if evet_rengi == Stil.KIRMIZI else Stil.GRI)
 	_onay_olayi = olay
 	ac("onay")
 

@@ -14,12 +14,12 @@ func _ready() -> void:
 	a.rotation = Vector3(-0.05, 0, 0.04)
 	add_child(a)
 	var g := MeshInstance3D.new()
-	g.mesh = AracModeli.govde()
+	g.mesh = AracTurleri.govde("binek")
 	g.material_override = m
 	a.add_child(g)
 	for kimlik: String in AracModeli.YERLESIM:
 		var p := MeshInstance3D.new()
-		p.mesh = AracModeli.parca(kimlik)
+		p.mesh = AracTurleri.parca("binek", kimlik)
 		p.material_override = m
 		a.add_child(p)
 	var k := Camera3D.new()

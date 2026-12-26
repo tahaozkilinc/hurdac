@@ -7,6 +7,7 @@ var raf: Raf
 var lift: Lift
 var forklift: Forklift
 var usta: Usta
+var kendi: KendiCekici
 var _sabit: Dictionary = {}
 ## metal -> {kok, kasa, yigin, olcu}
 var _kasalar: Dictionary = {}
@@ -25,6 +26,9 @@ func _ready() -> void:
 	forklift = Forklift.new()
 	forklift.position = Yerler.FORKLIFT_PARK
 	add_child(forklift)
+	kendi = KendiCekici.new()
+	kendi.position = Yerler.CEKICI_PARK
+	add_child(kendi)
 	for ad: String in ["aletler", "sivi", "toplama"]:
 		var d := MeshInstance3D.new()
 		d.position = {"aletler": Yerler.ALETLER, "sivi": Yerler.SIVI_UNITESI, "toplama": Yerler.TOPLAMA}[ad]
@@ -53,6 +57,8 @@ func _ready() -> void:
 
 func kur(ad: String, seviye: int) -> void:
 	match ad:
+		"cekici", "cekici_motor", "cekici_vinc":
+			kendi.seviye_ver(ad, seviye)
 		"pres":
 			pres.seviye_ver(seviye)
 		"raf":
@@ -121,6 +127,8 @@ func bakis(ad: String) -> Dictionary:
 			return {"hedef": Yerler.FORKLIFT_PARK + Vector3(-0.6, 0.6, -1.4), "uzaklik": 20.0, "yaw": 35.0}
 		"kasa":
 			return {"hedef": Yerler.KASALAR[1] + Vector3(0, 0.6, 0), "uzaklik": 17.0, "yaw": 22.0}
+	if ad.begins_with("cekici"):
+		return {"hedef": Yerler.CEKICI_PARK + Vector3(0, 1.1, 3.6), "uzaklik": 27.0, "yaw": 38.0}
 	return {"hedef": Yerler.TOPLAMA + Vector3(0.8, 0.9, 0), "uzaklik": 18.0, "yaw": 20.0}
 
 
@@ -139,6 +147,8 @@ func _dugumler(ad: String) -> Array[Node3D]:
 			for m: String in _kasalar:
 				l.append(_kasalar[m]["kok"])
 			return l
+	if ad.begins_with("cekici"):
+		return [kendi]
 	return [_sabit[ad]]
 
 

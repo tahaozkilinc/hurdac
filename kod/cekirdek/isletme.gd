@@ -13,6 +13,7 @@ const KALEMLER: Array[String] = ["parca", "balya", "demir", "aluminyum", "bakir"
 
 var zar := RandomNumberGenerator.new()
 var piyasa: Piyasa
+var ilanlar: Ilanlar
 var para: int
 ## Raftaki parcalar: {no, kimlik, tur, durum, deger, arac, renk, pas}
 var raf: Array[Dictionary] = []
@@ -24,7 +25,7 @@ var metaller: Dictionary = {}
 var sivi_stogu: Dictionary = {}
 ## yukseltme adi -> seviye (0 dan baslar)
 var seviyeler: Dictionary = {}
-var istatistik := {"arac": 0, "balya": 0, "parca": 0, "satis": 0, "ceza": 0}
+var istatistik := {"arac": 0, "balya": 0, "parca": 0, "satis": 0, "ceza": 0, "sefer": 0, "restore": 0}
 var arac: AracKaydi
 var _sira := 0
 
@@ -40,6 +41,8 @@ func _init(tohum: int = -1) -> void:
 		metaller[m] = 0.0
 	for ad: String in Veri.yukseltmeler():
 		seviyeler[ad] = 0
+	ilanlar = Ilanlar.new(tohum)
+	ilanlar.doldur(cekici_kapasitesi(), cekici_vinci())
 
 
 # --- Yukseltmeler ------------------------------------------------------------------
@@ -78,6 +81,8 @@ func yukselt(ad: String) -> bool:
 	seviyeler[ad] += 1
 	_araca_carpan_ver()
 	_para_ekle(-bedel)
+	if ad in ["cekici", "cekici_vinc"]:
+		ilanlar.guclendi(cekici_kapasitesi(), cekici_vinci())
 	stok_degisti.emit()
 	yukseltildi.emit(ad)
 	return true
@@ -130,6 +135,105 @@ func satin_al(kayit: AracKaydi, fiyat: int) -> bool:
 	_para_ekle(-fiyat)
 	return true
 
+
+## Kapiya kendiliginden gelen aracin turu. Ilk araclar ve parasiz kalan oyuncunun araci binektir.
+func gelen_tur() -> String:
+	var a := Veri.ilanlar()
+	if istatistik["arac"] < int(a["ilk_binek_sayisi"]) or para + stok_degeri() < int(Veri.araclar()["minibus"]["istenen_fiyat"][1]):
+		return "binek"
+	var x := zar.randf() * float((a["gelen_araclar"] as Dictionary).values().reduce(func(t: float, b: float) -> float: return t + b, 0.0))
+	for tur: String in a["gelen_araclar"]:
+		x -= float(a["gelen_araclar"][tur])
+		if x < 0.0:
+			return tur
+	return "binek"
+
+
+# --- Cekiciyle alim ------------------------------------------------------------------
+
+func cekici_kapasitesi() -> float:
+	return etki("cekici", "kapasite_kg")
+
+
+func cekici_vinci() -> int:
+	return int(etki("cekici_vinc", "vinc"))
+
+
+## Yakit dahil odenecek tutar.
+func ilan_bedeli(ilan: Dictionary) -> int:
+	return ilan["fiyat"] + int(snappedf(ilan["km"] * float(Veri.ilanlar()["yakit_tl_km"]) * etki("cekici_motor", "yakit_carpani"), 10))
+
+
+## Gidis, yukleme ve donus (saniye).
+func sefer_suresi(ilan: Dictionary) -> float:
+	var a := Veri.ilanlar()
+	return 2.0 * ilan["km"] * float(a["km_sn"]) / etki("cekici_motor", "yol_hizi") + float(a["yukleme_sn"]) / etki("cekici_vinc", "yukleme_hizi")
+
+
+## Ilanin alinmasina engel: "", "yolda", "kg", "vinc", "para"
+func ilan_engeli(ilan: Dictionary) -> String:
+	if ilan["kg"] > cekici_kapasitesi():
+		return "kg"
+	if ilan["vinc"] > cekici_vinci():
+		return "vinc"
+	if not ilanlar.sefer.is_empty():
+		return "yolda"
+	return "para" if ilan_bedeli(ilan) > para else ""
+
+
+func sefere_cik(no: int) -> bool:
+	var i := ilanlar.bul(no)
+	if i.is_empty() or ilan_engeli(i) != "":
+		return false
+	var bedel := ilan_bedeli(i)
+	istatistik["sefer"] += 1
+	ilanlar.baslat(no, sefer_suresi(i))
+	_para_ekle(-bedel)
+	return true
+
+
+func zaman_ilerlet(sn: float) -> void:
+	ilanlar.ilerlet(sn, cekici_kapasitesi(), cekici_vinci())
+
+
+## Cekicinin getirdigi arac sahaya iner. Donen: {sinif, sonuc} (gorerek alindiysa bos metinler)
+func yuku_indir() -> Dictionary:
+	if arac != null or not ilanlar.yuk_hazir_mi():
+		return {}
+	var s := ilanlar.sefer
+	arac = s["arac"]
+	ilanlar.sefer = {}
+	istatistik["arac"] += 1
+	_araca_carpan_ver()
+	stok_degisti.emit()
+	return {"sinif": s["sinif"], "sonuc": s["sonuc"]}
+
+
+# --- Restorasyon -----------------------------------------------------------------------
+
+func restore_basla() -> bool:
+	if arac == null or not arac.restore_edilebilir_mi() or arac.restore_bedeli() > para:
+		return false
+	var bedel := arac.restore_bedeli()
+	arac.restore = 0.0
+	_para_ekle(-bedel)
+	return true
+
+
+## Bitince arac koleksiyoncuya gider; odenen tutar doner, bitmediyse -1.
+func restore_ilerlet(sn: float) -> int:
+	arac.restore = minf(1.0, arac.restore + sn * etki("aletler", "sokum_hizi") / float(arac.tanim()["restore"]["sure_sn"]))
+	if arac.restore < 1.0:
+		return -1
+	var tutar := arac.restore_satisi()
+	arac = null
+	istatistik["restore"] += 1
+	istatistik["satis"] += tutar
+	_para_ekle(tutar)
+	return tutar
+
+
+# --- Sokum ve sivi -----------------------------------------------------------------------
 
 ## Sivi bosaltmayi ilerletir. Bittiyse true doner. En iyi unite butun sivilari birden ceker.
 func sivi_bosalt(ad: String, sure: float) -> bool:
@@ -345,7 +449,7 @@ func sozluge() -> Dictionary:
 	return {
 		"para": para, "raf": raf.duplicate(true), "balyalar": balyalar.duplicate(true), "metaller": metaller.duplicate(),
 		"sivi": sivi_stogu.duplicate(), "seviyeler": seviyeler.duplicate(), "istatistik": istatistik.duplicate(),
-		"arac": arac.sozluge() if arac != null else null, "piyasa": piyasa.sozluge(), "zar": str(zar.state), "sira": _sira,
+		"arac": arac.sozluge() if arac != null else null, "piyasa": piyasa.sozluge(), "ilanlar": ilanlar.sozluge(), "zar": str(zar.state), "sira": _sira,
 	}
 
 
@@ -356,7 +460,7 @@ func yukle(d: Dictionary) -> void:
 	_sira = int(d.get("sira", 0))
 	raf.clear()
 	for p: Dictionary in d.get("raf", []):
-		if Veri.parcalar().has(p.get("tur", "")):
+		if Veri.parcalar().has(p.get("tur", "")) and Veri.araclar().get(p.get("arac", ""), {}).get("parcalar", {}).has(p.get("kimlik", "")):
 			raf.append({"no": int(p["no"]), "kimlik": p["kimlik"], "tur": p["tur"], "durum": float(p["durum"]), "deger": int(p["deger"]),
 				"arac": p["arac"], "renk": p["renk"], "pas": float(p["pas"])})
 	balyalar.clear()
@@ -376,3 +480,9 @@ func yukle(d: Dictionary) -> void:
 	arac = AracKaydi.yukle(k) if k is Dictionary else null
 	_araca_carpan_ver()
 	piyasa.yukle(d.get("piyasa", {}))
+	if d.get("ilanlar") is Dictionary:
+		ilanlar.yukle(d["ilanlar"])
+	else:
+		ilanlar.liste.clear()
+	if ilanlar.liste.is_empty():
+		ilanlar.doldur(cekici_kapasitesi(), cekici_vinci())
