@@ -58,6 +58,15 @@ func git(yeni_hedef: Vector3, yeni_uzaklik: float, yeni_yaw: float, yeni_egim: f
 	kayma = yeni_kayma
 
 
+## Baska bir yere bakip donmek icin su anki hedefi saklar.
+func bakis() -> Array:
+	return [hedef, uzaklik, yaw, egim, kayma]
+
+
+func bakisa_don(b: Array) -> void:
+	git(b[0], b[1], b[2], b[3], b[4])
+
+
 func cevir(piksel: Vector2) -> void:
 	yaw -= piksel.x * 0.22
 	egim = clampf(egim + piksel.y * 0.10, 18.0, 62.0)

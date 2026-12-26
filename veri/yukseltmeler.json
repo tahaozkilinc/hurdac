@@ -1,0 +1,77 @@
+{
+	"aletler": {
+		"grup": "sokum", "ad": "YUK_ALETLER", "ikon": "anahtar",
+		"goster": [["sokum_hizi", "ETKI_SOKUM_HIZI", "kat"]],
+		"seviyeler": [
+			{ "ad": "ALETLER_1", "bedel": 0, "sokum_hizi": 1.0 },
+			{ "ad": "ALETLER_2", "bedel": 10000, "sokum_hizi": 1.35 },
+			{ "ad": "ALETLER_3", "bedel": 45000, "sokum_hizi": 1.8 },
+			{ "ad": "ALETLER_4", "bedel": 180000, "sokum_hizi": 2.5 }
+		]
+	},
+	"lift": {
+		"grup": "sokum", "ad": "YUK_LIFT", "ikon": "lift",
+		"goster": [["alt_hizi", "ETKI_ALT_HIZI", "kat"], ["parca_carpani", "ETKI_PARCA_DEGERI", "yuzde"]],
+		"seviyeler": [
+			{ "ad": "LIFT_1", "bedel": 0, "alt_hizi": 1.0, "parca_carpani": 1.0 },
+			{ "ad": "LIFT_2", "bedel": 28000, "alt_hizi": 1.4, "parca_carpani": 1.04 },
+			{ "ad": "LIFT_3", "bedel": 140000, "alt_hizi": 2.0, "parca_carpani": 1.08 }
+		]
+	},
+	"sivi": {
+		"grup": "sokum", "ad": "YUK_SIVI", "ikon": "damla",
+		"goster": [["sivi_hizi", "ETKI_SIVI_HIZI", "kat"], ["sivi_carpani", "ETKI_SIVI_FIYATI", "yuzde"], ["hepsi_birden", "ETKI_HEPSI_BIRDEN", "var"]],
+		"seviyeler": [
+			{ "ad": "SIVI_UNITE_1", "bedel": 0, "sivi_hizi": 1.0, "sivi_carpani": 1.0, "hepsi_birden": 0 },
+			{ "ad": "SIVI_UNITE_2", "bedel": 12000, "sivi_hizi": 1.8, "sivi_carpani": 1.25, "hepsi_birden": 0 },
+			{ "ad": "SIVI_UNITE_3", "bedel": 60000, "sivi_hizi": 2.4, "sivi_carpani": 1.5, "hepsi_birden": 1 }
+		]
+	},
+	"pres": {
+		"grup": "isleme", "ad": "YUK_PRES", "ikon": "pres",
+		"goster": [["pres_hizi", "ETKI_PRES_HIZI", "kat"], ["balya_carpani", "ETKI_BALYA_FIYATI", "yuzde"]],
+		"seviyeler": [
+			{ "ad": "PRES_1", "bedel": 0, "pres_hizi": 1.0, "balya_carpani": 1.0 },
+			{ "ad": "PRES_2", "bedel": 22000, "pres_hizi": 1.3, "balya_carpani": 1.06 },
+			{ "ad": "PRES_3", "bedel": 100000, "pres_hizi": 1.7, "balya_carpani": 1.12 },
+			{ "ad": "PRES_4", "bedel": 300000, "pres_hizi": 2.2, "balya_carpani": 1.2 }
+		]
+	},
+	"raf": {
+		"grup": "sokum", "ad": "YUK_RAF", "ikon": "raf",
+		"goster": [["raf_kapasitesi", "ETKI_RAF", "sayi"]],
+		"seviyeler": [
+			{ "ad": "RAF_1", "bedel": 0, "raf_kapasitesi": 24 },
+			{ "ad": "RAF_2", "bedel": 9000, "raf_kapasitesi": 32 },
+			{ "ad": "RAF_3", "bedel": 45000, "raf_kapasitesi": 48 }
+		]
+	},
+	"forklift": {
+		"grup": "isleme", "ad": "YUK_FORKLIFT", "ikon": "forklift",
+		"goster": [["balya_kapasitesi", "ETKI_BALYA_ALANI", "sayi"]],
+		"seviyeler": [
+			{ "ad": "FORKLIFT_1", "bedel": 0, "balya_kapasitesi": 6 },
+			{ "ad": "FORKLIFT_2", "bedel": 60000, "balya_kapasitesi": 12 },
+			{ "ad": "FORKLIFT_3", "bedel": 220000, "balya_kapasitesi": 18 }
+		]
+	},
+	"kasa": {
+		"grup": "isleme", "ad": "YUK_KASA", "ikon": "kasa",
+		"goster": [["demir", "METAL_DEMIR", "kg"], ["aluminyum", "METAL_ALUMINYUM", "kg"], ["bakir", "METAL_BAKIR", "kg"]],
+		"seviyeler": [
+			{ "ad": "KASA_1", "bedel": 0, "demir": 250, "aluminyum": 50, "bakir": 20 },
+			{ "ad": "KASA_2", "bedel": 8000, "demir": 700, "aluminyum": 140, "bakir": 60 },
+			{ "ad": "KASA_3", "bedel": 40000, "demir": 2000, "aluminyum": 400, "bakir": 180 }
+		]
+	},
+	"toplama": {
+		"grup": "isleme", "ad": "YUK_TOPLAMA", "ikon": "toplama",
+		"goster": [["tl_saat", "ETKI_TOPLAMA", "para"]],
+		"seviyeler": [
+			{ "ad": "TOPLAMA_1", "bedel": 0, "tl_saat": 500 },
+			{ "ad": "TOPLAMA_2", "bedel": 10000, "tl_saat": 1500 },
+			{ "ad": "TOPLAMA_3", "bedel": 60000, "tl_saat": 4000 },
+			{ "ad": "TOPLAMA_4", "bedel": 200000, "tl_saat": 9000 }
+		]
+	}
+}

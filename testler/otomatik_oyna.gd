@@ -18,16 +18,32 @@ func _ready() -> void:
 			cikti = a.trim_prefix("--cikti=")
 		elif a.begins_with("--senaryo="):
 			senaryo = a.trim_prefix("--senaryo=")
+	if senaryo in ["kayit", "uzun"]:
+		Kayit.new(Oyun._arg("kayit", "")).sil()
+	_oyunu_ac()
+	# Kayda girmeyen kareleri cizmeyerek testi hizlandirir. --fixed-fps ile calistirilmali;
+	# oyuna GPU parcacigi eklenirse bu satir kaldirilmali.
+	RenderingServer.render_loop_enabled = false
+	_oyna()
+
+
+func _oyunu_ac() -> void:
 	oyun = Oyun.new()
+	# "Yeni oyun" test sahnesini degil yalnizca oyunu yeniden kurar
+	oyun.yeniden_baslat = _yeniden_ac
 	add_child(oyun)
 	# Test makinesinde ekran karti yok; kalite dusurucu goruntuleri bozmasin
 	for c in oyun.get_children():
 		if c is Basarim:
 			c.process_mode = Node.PROCESS_MODE_DISABLED
-	# Kayda girmeyen kareleri cizmeyerek testi hizlandirir. --fixed-fps ile calistirilmali;
-	# oyuna GPU parcacigi eklenirse bu satir kaldirilmali.
-	RenderingServer.render_loop_enabled = false
-	_oyna()
+
+
+## Uygulamayi kapatip acmis gibi: oyun dugumu silinir, kayittan yenisi kurulur.
+func _yeniden_ac() -> void:
+	oyun.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_oyunu_ac()
 
 
 func _process(_d: float) -> void:
@@ -45,6 +61,16 @@ func _oyna() -> void:
 			await _pazarlik()
 		"dolu":
 			await _dolu()
+		"yukselt":
+			await _yukselt()
+		"tam_seviye":
+			await _tam_seviye()
+		"hurda":
+			await _hurda()
+		"kayit":
+			await _kayit()
+		"uzun":
+			await _uzun()
 	print("BITTI senaryo=%s hata=%d cizim=%d ucgen=%d" % [senaryo, hata, en_cok_cizim, en_cok_ucgen])
 	get_tree().quit(1 if hata > 0 else 0)
 
@@ -120,6 +146,7 @@ func _tam() -> void:
 	await bekle(0.8)
 	await cek("ikinci_teklif")
 	print("para sonuc: ", oyun.isletme.para)
+	await bekle(0.2)
 	denetle(oyun._raf.hepsini_al().is_empty(), "satistan sonra raf bos")
 
 
@@ -150,14 +177,14 @@ func _dolu() -> void:
 	await bekle(1.0)
 	await cek("genis")
 	while oyun.isletme.rafta_yer_var():
-		oyun.isletme.raf.append({"kimlik": "bagaj", "tur": "bagaj", "durum": 1.0, "deger": 100})
+		_rafa_koy("bagaj", 100)
 	var i := _isaret(oyun.isletme.arac.sokulebilirler().filter(func(k: String) -> bool: return not _isaret(k).is_empty())[0])
 	bas(i["yer"], true)
 	await bekle(0.3)
 	bas(i["yer"], false)
 	await bekle(0.3)
 	await cek("raf_dolu")
-	denetle(oyun._tutulan == "" and oyun.arayuz.pencere_acik(), "raf doluyken satis penceresi acildi")
+	denetle(oyun._tutulan == "" and oyun.arayuz.pencereler.acik == "satis", "raf doluyken satis penceresi acildi")
 	await dugme("2.400 TL")
 	var t := 0.0
 	while oyun.isletme.raf.size() > 0 and t < 10.0:
@@ -169,6 +196,298 @@ func _dolu() -> void:
 	oyun.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 	await bekle(0.3)
 	denetle(true, "tek geri basista oyun kapanmadi")
+
+
+## Sahneye ugramadan rafa parca koyar.
+func _rafa_koy(kimlik: String, deger: int) -> void:
+	oyun.isletme._sira += 1
+	oyun.isletme.raf.append({"no": oyun.isletme._sira, "kimlik": kimlik, "tur": Veri.araclar()["binek"]["parcalar"][kimlik]["tur"], "durum": 0.6, "deger": deger, "arac": "binek", "renk": "b8433a", "pas": 0.4})
+	var p := oyun.isletme.raf[-1]
+	var d := oyun._raf_parcasi(p)
+	oyun.add_child(d)
+	oyun._raf.yerlestir(d, Vector3.RIGHT, p["no"], true)
+
+
+## Her yukseltmeyi dugmesinden alir: kurulum gorunur, kamera doner, oyun surer.
+func _yukselt() -> void:
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await bekle(0.8)
+	await cek("teklif")
+	oyun.isletme.gelir_ekle(40000)
+	await bekle(0.8)
+	await dugme_ikon("yukselt")
+	await bekle(0.4)
+	await cek("pencere")
+	var para := oyun.isletme.para
+	await dugme("10.000 TL")
+	denetle(oyun.isletme.seviyeler["aletler"] == 1 and oyun.isletme.para == para - 10000, "el aletleri alindi")
+	denetle(oyun._kuruluyor and not oyun.arayuz.pencere_acik(), "pencere kapandi, kurulum basladi")
+	await bekle(1.5)
+	await cek("aletler")
+	await _kurulum_bekle()
+	await bekle(1.0)
+	denetle(oyun.durum == Oyun.Durum.TEKLIF and oyun.arayuz.acik_panel() == "teklif", "pazarliga geri donuldu")
+	await dugme("SATIN AL")
+	await durum_bekle(Oyun.Durum.SOKUM, 12)
+	await bekle(0.8)
+	await dugme_ikon("geri")
+	await bekle(0.8)
+	oyun.isletme.gelir_ekle(5000000)
+	await bekle(0.8)
+	await cek("genel_sokum")
+	for ad: String in ["lift", "sivi", "pres", "raf", "forklift", "kasa", "toplama", "aletler", "lift"]:
+		var s: int = oyun.isletme.seviyeler[ad]
+		await dugme("YÜKSELT")
+		await bekle(0.3)
+		await dugme("SÖKÜM" if Veri.yukseltmeler()[ad]["grup"] == "sokum" else "PRES VE DEPO")
+		if ad in ["pres", "forklift"]:
+			await cek("pencere_" + ad)
+		await dugme(Stil.para(oyun.isletme.yukseltme_bedeli(ad)))
+		denetle(oyun.isletme.seviyeler[ad] == s + 1, ad + " yukseldi")
+		await bekle(1.7)
+		await cek(ad)
+		await _kurulum_bekle()
+		await bekle(0.5)
+	denetle(oyun.arayuz.acik_panel() == "genel", "genel gorunume donuldu")
+	denetle(is_equal_approx(oyun._arac.position.y, Yerler.VAGONET_Y + 0.5), "arac hidrolik liftte")
+	await bekle(1.0)
+	await cek("son_genel")
+
+
+func _kurulum_bekle() -> void:
+	var t := 0.0
+	while oyun._kuruluyor and t < 12.0:
+		await bekle(0.1)
+		t += 0.1
+	denetle(not oyun._kuruluyor, "kurulum bitti (%.1f sn)" % t)
+
+
+## En ust seviye ekipmanla bir arac: sivilar birden bosalir, sokum ve pres hizlanir, forklift istifler.
+func _tam_seviye() -> void:
+	for ad: String in oyun.isletme.seviyeler:
+		oyun.isletme.seviyeler[ad] = Isletme.seviye_listesi(ad).size() - 1
+		oyun._ekipman.kur(ad, oyun.isletme.seviyeler[ad])
+	oyun._ekipman.kasalari_doldur(oyun.isletme)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await dugme("SATIN AL")
+	await durum_bekle(Oyun.Durum.SOKUM, 14)
+	await bekle(1.2)
+	await cek("liftte")
+	var i := _isaret("yag")
+	bas(i["yer"], true)
+	while oyun.isletme.arac.sivilar["yag"]["ilerleme"] < 0.3:
+		await get_tree().process_frame
+	await cek("hortum")
+	while oyun._tutulan == "yag":
+		await get_tree().process_frame
+	bas(i["yer"], false)
+	denetle(oyun.isletme.arac.dolu_sivilar().is_empty() and oyun.isletme.sivi_stogu.size() == 3, "uc sivi birden bosaldi")
+	await bekle(0.7)
+	for kimlik in ["kaput", "aku", "radyator"]:
+		if oyun.isletme.arac.sokulebilir_mi(kimlik):
+			await isaret_tut(kimlik)
+	await isaret_tut("motor", true)
+	await isaret_tut("teker_on_sag", true)
+	await dugme("PRESE GÖNDER")
+	await durum_bekle(Oyun.Durum.PRES, 10)
+	await bekle(0.8)
+	await cek("pres")
+	var yer := _dugme_bul("BASILI TUT").get_global_rect().get_center()
+	bas(yer, true)
+	var t := 0.0
+	while oyun.durum == Oyun.Durum.PRES and t < 6.0:
+		await bekle(0.05)
+		t += 0.05
+	bas(yer, false)
+	denetle(t < 2.6, "agir pres hizli: %.2f sn" % t)
+	await durum_bekle(Oyun.Durum.GELIYOR, 12)
+	denetle(oyun._forklift.mesgul, "forklift balyayi aldi")
+	for n in 5:
+		await bekle(0.75)
+		await cek("forklift")
+	while oyun._forklift.mesgul:
+		await bekle(0.1)
+	denetle(oyun._balyalar[0].global_position.distance_to(Yerler.balya_yeri(0)) < 0.05, "balya istifte")
+	denetle(oyun._forklift.position.distance_to(Yerler.FORKLIFT_PARK) < 0.05, "forklift yerine dondu")
+	await cek("istif")
+
+
+## Hurdaya ayirma ve metal satisi pencerelerden.
+func _hurda() -> void:
+	for n in 3:
+		for k: String in ["on_tampon", "tesisat", "radyator", "kaput"]:
+			_rafa_koy(k, 300 if k == "tesisat" else 700)
+	await bekle(0.5)
+	await dugme("SAT")
+	await bekle(0.4)
+	await cek("depo")
+	await dugme("RAFA BAK")
+	await bekle(0.4)
+	await cek("raf")
+	var n := oyun.isletme.raf.size()
+	await dugme("Ayır")
+	denetle(oyun.isletme.raf.size() == n - 1 and oyun.isletme.metaller["bakir"] > 4.0, "tek parca ayrildi")
+	await bekle(0.3)
+	await dugme_ikon("ileri")
+	await bekle(0.2)
+	await cek("raf_2")
+	var karli := oyun.isletme.ayirmasi_karli().size()
+	n = oyun.isletme.raf.size()
+	await dugme("KÂRLI OLANLARI AYIR")
+	denetle(karli > 0 and oyun.isletme.raf.size() == n - karli, "karli %d parca topluca ayrildi" % karli)
+	await bekle(0.7)
+	await cek("ucus")
+	await bekle(0.7)
+	await cek("ucus")
+	await bekle(2.5)
+	denetle(oyun._ucan_hurda == 0 and oyun._raf._nolar.size() == oyun.isletme.raf.size(), "ucuslar bitti, raf eslesiyor")
+	await cek("kasalar")
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await dugme_ikon("kamyon")
+	await bekle(0.4)
+	await cek("depo_dolu")
+	var bakir := oyun.isletme.kalem_degeri("bakir")
+	var para := oyun.isletme.para
+	await dugme(Stil.para(bakir))
+	oyun.isletme.piyasa.ilerlet(400.0)
+	var t := 0.0
+	while oyun.isletme.metaller["bakir"] > 0.0 and t < 15.0:
+		await bekle(0.2)
+		t += 0.2
+	await bekle(0.5)
+	await cek("bakir_satis")
+	denetle(oyun.isletme.para == para + bakir and oyun.isletme.raf.size() == n - karli, "bakir anlasilan fiyattan satildi, raf durdu")
+
+
+## Kapat ve ac: her sey yerinde mi, kapali gelir geliyor mu, bozuk kayit ve yeni oyun.
+func _kayit() -> void:
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	oyun.isletme.gelir_ekle(200000)
+	await dugme("SATIN AL")
+	await durum_bekle(Oyun.Durum.SOKUM, 12)
+	for ad: String in ["raf", "forklift", "lift", "toplama", "kasa"]:
+		oyun.isletme.yukselt(ad)
+	for k: String in ["bagaj", "tesisat", "radyator"]:
+		_rafa_koy(k, 500)
+	oyun.isletme.hurdaya_ayir(oyun.isletme.raf[1]["no"])
+	oyun.isletme.balyalar.append({"kg": 800.0, "carpan": 1.0, "renk": "3f6f9e", "tohum": 4})
+	oyun._balyalar.append(Node3D.new())
+	await bekle(0.6)
+	var kimlik: String = oyun.isletme.arac.sokulebilirler().filter(func(k: String) -> bool: return not _isaret(k).is_empty())[0]
+	var i := _isaret(kimlik)
+	bas(i["yer"], true)
+	await bekle(0.9)
+	bas(i["yer"], false)
+	await bekle(0.1)
+	var yarim: float = oyun.isletme.arac.parcalar[kimlik]["ilerleme"]
+	denetle(yarim > 0.05 and yarim < 1.0, "%s yarim kaldi: %.2f" % [kimlik, yarim])
+	oyun.notification(NOTIFICATION_APPLICATION_PAUSED)
+	var once := JSON.stringify(oyun.isletme.sozluge(), "", true)
+	await _yeniden_ac()
+	denetle(oyun.durum == Oyun.Durum.SOKUM and is_equal_approx(oyun.isletme.arac.parcalar[kimlik]["ilerleme"], yarim), "sokum kaldigi yerden")
+	var a: Dictionary = JSON.parse_string(once)
+	denetle(oyun.isletme.para == int(a["para"]) and oyun.isletme.raf.size() == 2 and oyun._raf._nolar.size() == 2 and oyun._balyalar.size() == 1, "para, raf ve balya geri geldi")
+	denetle(oyun._forklift.seviye == 1 and oyun._lift.seviye == 1 and oyun.isletme.raf_kapasitesi() == 32, "ekipman geri geldi")
+	await bekle(1.0)
+	await cek("devam")
+	# 100 saat kapali kalmis gibi
+	oyun._kayit.yaz({"surum": 1, "zaman": Time.get_unix_time_from_system() - 360000.0, "isletme": oyun.isletme.sozluge()})
+	var para := oyun.isletme.para
+	oyun._kayit = null
+	await _yeniden_ac()
+	await bekle(1.0)
+	denetle(oyun.isletme.para == para + int(8 * oyun.isletme.etki("toplama", "tl_saat")), "8 saatlik gelir eklendi")
+	denetle(oyun.arayuz.pencereler.acik == "donus", "donus penceresi acildi")
+	await cek("donus")
+	await dugme("TAMAM")
+	para = oyun.isletme.para
+	# Ana kayit bozulursa yedekten acilir
+	oyun._kaydet()
+	oyun._kaydet()
+	oyun._kayit = null
+	var d := FileAccess.open("user://%s.json" % Oyun._arg("kayit", ""), FileAccess.WRITE)
+	d.store_string("bozuk")
+	d.close()
+	await _yeniden_ac()
+	await bekle(0.6)
+	denetle(oyun.isletme.para == para, "yedekten acildi")
+	await cek("yedek")
+	await dugme_ikon("ayar")
+	await bekle(0.4)
+	await cek("ayarlar")
+	await dugme("Yeni oyun")
+	await bekle(0.4)
+	await cek("yeni_oyun")
+	await dugme("Evet, sil")
+	await bekle(1.0)
+	denetle(oyun.isletme.arac == null and oyun.isletme.para == int(Veri.ekonomi()["baslangic_parasi"]) and oyun.isletme.seviyeler["raf"] == 0, "yeni oyun sifirdan basladi")
+
+
+## Rastgele oyuncu: gorunen dugmelere ve isaretlere gelisiguzel basar, arada uygulamayi kapatip acar.
+## Sahne ile kurallar birbirinden kopmamali, oyun hic takilmamali.
+func _uzun() -> void:
+	var zar := RandomNumberGenerator.new()
+	zar.seed = int(Oyun._arg("tohum", "1"))
+	var dakika := float(Oyun._arg("dakika", "20"))
+	# Tek tohumlar fakir baslar, ciftler butun ekipmana ulasacak kadar zengin
+	var zengin := zar.seed % 2 == 0
+	oyun.isletme.gelir_ekle(900000 if zengin else 30000)
+	var gecen := 0.0
+	var son_durum := oyun.durum
+	var ayni := 0.0
+	var acilis := 0
+	var basilan := {}
+	var toplam_balya := 0
+	var sifirlama := 0
+	var son_balya := 0
+	var gercek := Time.get_ticks_msec()
+	while gecen < dakika * 60.0 and Time.get_ticks_msec() - gercek < 50000:
+		var once := Engine.get_process_frames()
+		if oyun.durum == Oyun.Durum.PRES and not oyun.arayuz.pencere_acik():
+			var yer := Vector2(540, 900)
+			bas(yer, true)
+			await bekle(zar.randf_range(0.5, 4.0))
+			bas(yer, false)
+		elif oyun._yakin and not oyun.arayuz.pencere_acik() and zar.randf() < 0.85 and not oyun.arayuz.isaretler.liste.is_empty():
+			var i: Dictionary = oyun.arayuz.isaretler.liste[zar.randi() % oyun.arayuz.isaretler.liste.size()]
+			bas(i["yer"], true)
+			await bekle(zar.randf_range(0.2, 5.0))
+			bas(i["yer"], false)
+			await bekle(0.4)
+		else:
+			if zengin and oyun.arayuz.pencereler.acik in ["ayar", "onay"]:
+				oyun.arayuz.pencereleri_kapat()
+			var liste := _dugmeler(oyun.arayuz).filter(func(b: Button) -> bool: return not b.disabled and b.text not in ["Yeni oyun", "Evet, sil"])
+			if not liste.is_empty():
+				var b: Button = liste[zar.randi() % liste.size()]
+				var ad := b.text.rstrip(" 0123456789.TL()") if b.text != "" else b.icon.resource_path.get_file()
+				basilan[ad] = basilan.get(ad, 0) + 1
+				await _dugmeye_bas(b, b.text)
+			await bekle(zar.randf_range(0.05, 1.2))
+		if zar.randf() < 0.012:
+			acilis += 1
+			oyun.notification(NOTIFICATION_APPLICATION_PAUSED)
+			var para := oyun.isletme.para
+			await _yeniden_ac()
+			if oyun.isletme.para != para:
+				denetle(false, "kapatip acinca para degisti")
+		gecen += (Engine.get_process_frames() - once) / 30.0
+		ayni = ayni + (Engine.get_process_frames() - once) / 30.0 if oyun.durum == son_durum else 0.0
+		son_durum = oyun.durum
+		var balya: int = oyun.isletme.istatistik["balya"]
+		sifirlama += int(balya < son_balya)
+		toplam_balya += maxi(0, balya - son_balya)
+		son_balya = balya
+		var saglam := oyun._raf._nolar.size() == oyun.isletme.raf.size() and oyun._balyalar.size() == oyun.isletme.balyalar.size() and oyun.isletme.para >= 0
+		saglam = saglam and oyun.isletme.raf.size() <= oyun.isletme.raf_kapasitesi() and oyun.isletme.balyalar.size() <= oyun.isletme.balya_kapasitesi()
+		if not saglam or ayni > 240.0:
+			denetle(false, "dakika %.1f durum %s sure %.0f raf %d/%d balya %d/%d para %d kurulum %s satis %s" % [gecen / 60.0, Oyun.Durum.find_key(oyun.durum), ayni, oyun._raf._nolar.size(), oyun.isletme.raf.size(), oyun._balyalar.size(), oyun.isletme.balyalar.size(), oyun.isletme.para, oyun._kuruluyor, oyun._satis_suruyor])
+			break
+	print("  basilanlar: ", basilan)
+	print("  %.1f dakika (%d sn surdu), %d yeniden acilis, %d yeni oyun, %d balya, %s, seviyeler %s, para %d" % [gecen / 60.0, (Time.get_ticks_msec() - gercek) / 1000, acilis, sifirlama, toplam_balya, oyun.isletme.istatistik, oyun.isletme.seviyeler, oyun.isletme.para])
+	denetle(toplam_balya >= 3, "uzun kosu takilmadan surdu")
+	oyun._kayit.sil()
+	oyun._kayit = null
 
 
 func _pazarlik() -> void:
@@ -317,13 +636,24 @@ func denetle(kosul: bool, ne: String) -> void:
 		hata += 1
 
 
+## Acik panellerin hicbiri ekranin disina cikmamali.
+func _tasma_denetle(ad: String) -> void:
+	var ekran := get_viewport().get_visible_rect()
+	for p: String in oyun.arayuz._paneller:
+		var k: Control = oyun.arayuz.panel(p)
+		if k.is_visible_in_tree() and not ekran.encloses(k.get_global_rect().grow(-1.0)):
+			denetle(false, "%s: '%s' paneli ekrandan tasiyor %s / %s" % [ad, p, k.get_global_rect(), ekran.size])
+
+
 func cek(ad: String) -> void:
 	if cikti == "" or DisplayServer.get_name() == "headless":
 		return
+	_tasma_denetle(ad)
 	RenderingServer.render_loop_enabled = true
 	for i in 5:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	_no += 1
+	print("  %s cizim=%d ucgen=%d" % [ad, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	get_viewport().get_texture().get_image().save_png("%s/%s_%02d_%s.png" % [cikti, senaryo, _no, ad])
 	RenderingServer.render_loop_enabled = false

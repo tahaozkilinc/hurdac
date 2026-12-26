@@ -45,6 +45,32 @@ static func para(n: int) -> String:
 	return TranslationServer.translate("PARA_BIRIMI") % sayi(n)
 
 
+## Virgullu ondalik sayi; gereksiz sifirlar atilir.
+static func ondalik(x: float, hane: int = 1) -> String:
+	var m := "%.*f" % [hane, x]
+	if m.contains("."):
+		m = m.rstrip("0").rstrip(".")
+	var p := m.split(".")
+	return sayi(int(p[0])) + ("," + p[1] if p.size() > 1 else "")
+
+
+static func kg(x: float) -> String:
+	return TranslationServer.translate("KG_BIRIMI") % ondalik(x, 1 if x < 100.0 else 0)
+
+
+## Isaretli yuzde: +%5, -%12
+static func yuzde(x: float) -> String:
+	var n := roundi(x * 100.0)
+	return "%s%%%d" % ["-" if n < 0 else "+", absi(n)]
+
+
+## Normalin ustundeki fiyat yesil, altindaki kirmizi.
+static func fiyat_rengi(oran: float) -> Color:
+	if absf(oran - 1.0) < 0.03:
+		return SARI
+	return Color(0.50, 0.88, 0.46) if oran > 1.0 else Color(0.98, 0.50, 0.42)
+
+
 static func kutu(renk: Color, yaricap: int = 28, ic_yatay: int = 28, ic_dikey: int = 20) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = renk

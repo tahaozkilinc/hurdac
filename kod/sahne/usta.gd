@@ -18,6 +18,10 @@ func _ready() -> void:
 	add_child(_e["kok"])
 
 
+func alet_ver(seviye: int) -> void:
+	(_e["alet"] as MeshInstance3D).mesh = EkipmanModeli.el_aleti(seviye).mesh()
+
+
 func vardi_mi() -> bool:
 	return _yol.is_empty()
 

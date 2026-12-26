@@ -9,13 +9,12 @@ signal araca_git_basildi
 signal geri_basildi
 signal diger_yan_basildi
 signal prese_basildi
-signal sivi_onaylandi
 signal pres_tutuldu(basili: bool)
-signal satis_acildi
-signal satis_secildi(parca: bool, balya: bool, sivi: bool)
+signal pencere_istendi(ad: String)
 
 var dokunma: DokunmaAlani
 var isaretler: Isaretler
+var pencereler: Pencereler
 
 var _kok: Control
 var _ust: HBoxContainer
@@ -32,7 +31,8 @@ var _paneller: Dictionary = {}
 var _acik_panel := ""
 var _para_gorunen := 0
 var _para_tween: Tween
-var _ortu: ColorRect
+var _kose: VBoxContainer
+var _rozetler: Array[PanelContainer] = []
 
 var _t_baslik: Label
 var _t_renk: ColorRect
@@ -51,10 +51,6 @@ var _p_kg: Label
 var _p_ilerleme: ProgressBar
 var _p_dugme: Button
 var _g_arac: Button
-var _g_sat: Button
-var _satis_liste: VBoxContainer
-var _satis_hepsi: Button
-var _uyari_metin: Label
 
 
 func _ready() -> void:
@@ -71,13 +67,10 @@ func _ready() -> void:
 	_teklif_kur()
 	_sokum_kur()
 	_pres_kur()
-	_ortu = ColorRect.new()
-	_ortu.color = Color(0, 0, 0, 0.45)
-	_ortu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_ortu.visible = false
-	_kok.add_child(_ortu)
-	_satis_kur()
-	_uyari_kur()
+	_kose_kur()
+	pencereler = Pencereler.new()
+	_kok.add_child(pencereler)
+	pencereler.kur(self)
 	_bildirim_kur()
 	get_viewport().size_changed.connect(_yerlestir)
 	_yerlestir()
@@ -120,14 +113,22 @@ func _panel_yeri(ad: String) -> void:
 	p.reset_size()
 	var alt := 28.0 + _kenar_boslugu().y
 	p.position = Vector2((boy.x - en) * 0.5, boy.y - p.size.y - alt)
+	if ad == "teklif":
+		_kose.reset_size()
+		_kose.position = p.position + Vector2(en - _kose.size.x, -_kose.size.y - 20)
 
 
-func _panel(ad: String, kutulu: bool = true) -> VBoxContainer:
+func panel(ad: String) -> Control:
+	return _paneller[ad]
+
+
+## Alta yaslanan panel kurar, icine konacak dikey kutuyu verir.
+func panel_yap(ad: String, kok: Control, kutulu: bool = true) -> VBoxContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Stil.kutu(Stil.KOYU, 40, 34, 30) if kutulu else StyleBoxEmpty.new())
 	p.mouse_filter = Control.MOUSE_FILTER_STOP if kutulu else Control.MOUSE_FILTER_IGNORE
 	p.visible = false
-	_kok.add_child(p)
+	kok.add_child(p)
 	var v := Stil.dikey(18)
 	p.add_child(v)
 	_paneller[ad] = p
@@ -142,11 +143,12 @@ func panel_ac(ad: String) -> void:
 	_acik_panel = ad
 	for p: String in ["genel", "teklif", "sokum", "pres"]:
 		_paneller[p].visible = p == ad
+	_kose.visible = ad == "teklif"
 	if ad != "":
-		_belir(ad)
+		belir(ad)
 
 
-func _belir(ad: String) -> void:
+func belir(ad: String) -> void:
 	_panel_yeri(ad)
 	var p: Control = _paneller[ad]
 	p.modulate.a = 0.0
@@ -187,6 +189,9 @@ func _ust_kur() -> void:
 	var c := _hap("balya", Color(1.0, 0.72, 0.45))
 	_ust.add_child(c[0])
 	_balya_yazi = c[1]
+	var ayar := _ikon_dugmesi("ayar", 84, 44, Color(Stil.KOYU, 0.88))
+	ayar.pressed.connect(pencere_istendi.emit.bind("ayar"))
+	_ust.add_child(ayar)
 	_surum = Stil.yazi("", 24, Color(1, 1, 1, 0.6), false)
 	_kok.add_child(_surum)
 	_ipucu = _serit(Color(Stil.KOYU, 0.80), 36)
@@ -302,29 +307,62 @@ func stok_goster(isletme: Isletme) -> void:
 # --- Genel panel ----------------------------------------------------------------
 
 func _genel_kur() -> void:
-	var v := _panel("genel", false)
+	var v := panel_yap("genel", _kok, false)
+	_g_arac = Stil.dugme(tr("DUGME_ARACA_GIT"), Stil.SARI, "anahtar", 50, 140)
+	_g_arac.pressed.connect(araca_git_basildi.emit)
+	v.add_child(_g_arac)
 	var h := Stil.yatay(20)
 	v.add_child(h)
-	_g_arac = Stil.dugme(tr("DUGME_ARACA_GIT"), Stil.SARI, "anahtar", 50, 140)
-	_g_arac.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_g_arac.size_flags_stretch_ratio = 1.5
-	_g_arac.pressed.connect(araca_git_basildi.emit)
-	h.add_child(_g_arac)
-	_g_sat = Stil.dugme(tr("DUGME_SAT"), Stil.YESIL, "kamyon", 50, 140)
-	_g_sat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_g_sat.pressed.connect(satis_acildi.emit)
-	h.add_child(_g_sat)
+	for t: Array in [["DUGME_SAT", Stil.YESIL, "kamyon", "satis"], ["DUGME_YUKSELT", Stil.MAVI, "yukselt", "yukselt"]]:
+		var b := Stil.dugme(tr(t[0]), t[1], t[2], 48, 132)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(pencere_istendi.emit.bind(t[3]))
+		h.add_child(b)
+		if t[3] == "yukselt":
+			_rozet_ekle(b)
 
 
-func genel_guncelle(sokum_var: bool, satis_olur: bool) -> void:
+## Pazarlik sirasinda da depoya ve yukseltmelere ulasilsin: panelin sag ustunde iki kucuk dugme.
+func _kose_kur() -> void:
+	_kose = Stil.dikey(16)
+	_kose.visible = false
+	_kok.add_child(_kose)
+	for t: Array in [["yukselt", Stil.MAVI, "yukselt"], ["kamyon", Stil.YESIL, "satis"]]:
+		var b := _ikon_dugmesi(t[0], 124, 56, t[1])
+		b.pressed.connect(pencere_istendi.emit.bind(t[2]))
+		_kose.add_child(b)
+		if t[2] == "yukselt":
+			_rozet_ekle(b)
+
+
+## Dugmenin kosesinde alinabilir yukseltme sayisi.
+func _rozet_ekle(b: Button) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Stil.kutu(Stil.KIRMIZI, 26, 16, 0))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	p.offset_right = 10
+	p.offset_top = -16
+	var y := Stil.yazi("", 34)
+	y.custom_minimum_size.x = 22
+	y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(y)
+	b.add_child(p)
+	_rozetler.append(p)
+
+
+func genel_guncelle(sokum_var: bool, alinabilir: int) -> void:
 	_g_arac.visible = sokum_var
-	_g_sat.visible = satis_olur
+	for p in _rozetler:
+		p.visible = alinabilir > 0
+		(p.get_child(0) as Label).text = str(alinabilir)
 
 
 # --- Teklif -----------------------------------------------------------------------
 
 func _teklif_kur() -> void:
-	var v := _panel("teklif")
+	var v := panel_yap("teklif", _kok)
 	var ust := Stil.yatay(20)
 	v.add_child(ust)
 	var renk_kutu := PanelContainer.new()
@@ -365,7 +403,7 @@ func _teklif_kur() -> void:
 	v.add_child(_t_teklifler)
 
 
-func teklif_goster(pazarlik: Pazarlik, para: int, preslenmis_deger: int) -> void:
+func teklif_goster(pazarlik: Pazarlik, para: int, preslenmis_deger: int, stok_var: bool) -> void:
 	var a := pazarlik.arac
 	_t_baslik.text = tr(a.tanim()["ad"])
 	_t_renk.color = a.renk
@@ -377,17 +415,16 @@ func teklif_goster(pazarlik: Pazarlik, para: int, preslenmis_deger: int) -> void
 		_t_fiyat.text = tr("TEKLIF_KARSI") % Stil.para(pazarlik.guncel_fiyat)
 	for c in _t_bilgi.get_children():
 		c.queue_free()
-	var ort := 0.0
+	var ort := a.genel_durum()
 	var eksik := 0
 	for kimlik: String in a.parcalar:
-		ort += a.parcalar[kimlik]["durum"]
 		eksik += int(a.parcalar[kimlik]["eksik"])
-	ort /= a.parcalar.size()
 	_bilgi_satiri(tr("TEKLIF_GENEL"), Stil.durum_yazisi(ort), Stil.durum_rengi(ort))
 	_bilgi_satiri(tr("TEKLIF_EKSIK"), tr("TEKLIF_YOK") if eksik == 0 else tr("TEKLIF_ADET") % eksik, Stil.YAZI if eksik == 0 else Color(0.96, 0.52, 0.36))
 	_bilgi_satiri(tr("TEKLIF_HURDA"), "%s  (%d kg)" % [Stil.para(preslenmis_deger), int(a.kalan_kg())], Stil.YAZI)
 	var yeter := para >= pazarlik.guncel_fiyat
-	_t_al.text = tr("DUGME_AL") % (Stil.para(pazarlik.guncel_fiyat) if a.istenen > 0 else "") if yeter else tr("DUGME_ONCE_SAT")
+	_t_al.text = tr("DUGME_AL") % (Stil.para(pazarlik.guncel_fiyat) if a.istenen > 0 else "") if yeter else tr("DUGME_ONCE_SAT" if stok_var else "DUGME_PARA_YOK")
+	_t_al.disabled = not yeter and not stok_var
 	for c in _t_teklifler.get_children():
 		c.queue_free()
 	var pazarlik_var := a.istenen > 0 and not pazarlik.bitti
@@ -413,15 +450,20 @@ func _bilgi_satiri(ad: String, deger: String, renk: Color) -> void:
 
 # --- Sokum -------------------------------------------------------------------------
 
-func _yuvarlak(ikon: String) -> Button:
-	var b := Stil.dugme("", Stil.KOYU2.lightened(0.12), ikon, 52, 128)
-	b.custom_minimum_size.x = 128
+func _ikon_dugmesi(ikon: String, en: int = 128, boy: int = 52, renk: Color = Stil.KOYU2.lightened(0.12)) -> Button:
+	var b := Stil.dugme("", renk, ikon, boy, en)
+	b.custom_minimum_size.x = en
+	for d: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var k := b.get_theme_stylebox(d).duplicate() as StyleBoxFlat
+		k.content_margin_left = 8
+		k.content_margin_right = 8
+		b.add_theme_stylebox_override(d, k)
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return b
 
 
 func _sokum_kur() -> void:
-	var v := _panel("sokum")
+	var v := panel_yap("sokum", _kok)
 	var ust := Stil.yatay(16)
 	v.add_child(ust)
 	_s_ad = Stil.yazi("", 46)
@@ -440,10 +482,10 @@ func _sokum_kur() -> void:
 	orta.add_child(_s_sivilar)
 	var alt := Stil.yatay(16)
 	v.add_child(alt)
-	var geri := _yuvarlak("geri")
+	var geri := _ikon_dugmesi("geri")
 	geri.pressed.connect(geri_basildi.emit)
 	alt.add_child(geri)
-	var don := _yuvarlak("dondur")
+	var don := _ikon_dugmesi("dondur")
 	don.pressed.connect(diger_yan_basildi.emit)
 	alt.add_child(don)
 	_s_pres = Stil.dugme(tr("DUGME_PRESE"), Stil.SARI, "pres", 46)
@@ -463,7 +505,7 @@ func sokum_goster(a: AracKaydi, kimlik: String, sivi: bool) -> void:
 		_s_ilerleme.modulate.a = 0.35
 	elif sivi:
 		_s_ad.text = tr(Veri.sivilar()[kimlik]["ad"])
-		_s_ek.text = "%.1f L" % (float(a.sivilar[kimlik]["litre"]) * float(a.sivilar[kimlik]["ilerleme"]))
+		_s_ek.text = "%s L" % Stil.ondalik(float(a.sivilar[kimlik]["litre"]) * float(a.sivilar[kimlik]["ilerleme"]))
 		_s_ilerleme.value = a.sivilar[kimlik]["ilerleme"]
 		_s_ilerleme.modulate.a = 1.0
 	else:
@@ -488,7 +530,7 @@ func sivilari_goster(a: AracKaydi) -> void:
 # --- Pres --------------------------------------------------------------------------
 
 func _pres_kur() -> void:
-	var v := _panel("pres")
+	var v := panel_yap("pres", _kok)
 	var h := Stil.yatay(16)
 	v.add_child(h)
 	var b := Stil.yazi(tr("PRES_BASLIK"), 46)
@@ -509,100 +551,11 @@ func pres_goster(oran: float, kg: int) -> void:
 	_p_kg.text = tr("PRES_KG") % kg
 
 
-# --- Uyari ve satis pencereleri --------------------------------------------------------
-
-func _pencere_ac(ad: String, acik: bool) -> void:
-	_ortu.visible = acik
-	_paneller[ad].visible = acik
-	if acik:
-		_belir(ad)
-
+# --- Pencereler ------------------------------------------------------------------------
 
 func pencere_acik() -> bool:
-	return _ortu.visible
+	return pencereler.acik != ""
 
 
 func pencereleri_kapat() -> void:
-	_pencere_ac("satis", false)
-	_pencere_ac("uyari", false)
-
-
-func _uyari_kur() -> void:
-	var v := _panel("uyari")
-	var h := Stil.yatay(20)
-	v.add_child(h)
-	h.add_child(Stil.resim("uyari", 84))
-	h.add_child(Stil.yazi(tr("SIVI_UYARI_BASLIK"), 52))
-	_uyari_metin = Stil.yazi("", 38, Stil.YAZI, false)
-	_uyari_metin.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(_uyari_metin)
-	var d := Stil.yatay(18)
-	v.add_child(d)
-	var once := Stil.dugme(tr("DUGME_ONCE_BOSALT"), Stil.YESIL, "damla", 42)
-	once.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	once.pressed.connect(pencereleri_kapat)
-	d.add_child(once)
-	var yine := Stil.dugme(tr("DUGME_YINE_PRESLE"), Stil.KIRMIZI, "", 42)
-	yine.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	yine.pressed.connect(func() -> void:
-		pencereleri_kapat()
-		sivi_onaylandi.emit())
-	d.add_child(yine)
-
-
-func sivi_uyarisi(ceza: int) -> void:
-	_uyari_metin.text = tr("SIVI_UYARI_METIN") % Stil.para(ceza)
-	_pencere_ac("uyari", true)
-
-
-func _satis_kur() -> void:
-	var v := _panel("satis")
-	v.add_child(Stil.yazi(tr("SATIS_BASLIK"), 52))
-	_satis_liste = Stil.dikey(14)
-	v.add_child(_satis_liste)
-	var h := Stil.yatay(18)
-	v.add_child(h)
-	_satis_hepsi = Stil.dugme("", Stil.YESIL, "kamyon", 44, 136)
-	_satis_hepsi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_satis_hepsi.pressed.connect(_satis_sec.bind(true, true, true))
-	h.add_child(_satis_hepsi)
-	var kapat := Stil.dugme(tr("DUGME_KAPAT"), Stil.GRI, "", 40, 136)
-	kapat.custom_minimum_size.x = 210
-	kapat.pressed.connect(pencereleri_kapat)
-	h.add_child(kapat)
-
-
-func _satis_sec(parca: bool, balya: bool, sivi: bool) -> void:
-	pencereleri_kapat()
-	satis_secildi.emit(parca, balya, sivi)
-
-
-func satis_goster(isletme: Isletme) -> void:
-	for c in _satis_liste.get_children():
-		_satis_liste.remove_child(c)
-		c.queue_free()
-	_satis_satiri("raf", tr("SATIS_PARCALAR"), tr("SATIS_ADET") % isletme.raf.size(), isletme.raf_degeri(), _satis_sec.bind(true, false, false))
-	_satis_satiri("balya", tr("SATIS_BALYALAR"), tr("SATIS_ADET") % isletme.balyalar.size(), isletme.balya_degeri(), _satis_sec.bind(false, true, false))
-	_satis_satiri("damla", tr("SATIS_SIVILAR"), tr("SATIS_LITRE") % int(isletme.sivi_litresi()), isletme.sivi_degeri(), _satis_sec.bind(false, false, true))
-	_satis_hepsi.text = tr("DUGME_HEPSINI_SAT") % Stil.para(isletme.stok_degeri())
-	_pencere_ac("satis", true)
-
-
-func _satis_satiri(ikon: String, ad: String, miktar: String, deger: int, olay: Callable) -> void:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Stil.kutu(Stil.KOYU2, 26, 22, 14))
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var h := Stil.yatay(20)
-	p.add_child(h)
-	h.add_child(Stil.resim(ikon, 62))
-	var y := Stil.dikey(-10)
-	y.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	y.add_child(Stil.yazi(ad, 42))
-	y.add_child(Stil.yazi(miktar, 32, Stil.YAZI_SOLUK, false))
-	h.add_child(y)
-	var b := Stil.dugme(Stil.para(deger), Stil.YESIL, "", 40, 100)
-	b.custom_minimum_size.x = 290
-	b.disabled = deger <= 0
-	b.pressed.connect(olay)
-	h.add_child(b)
-	_satis_liste.add_child(p)
+	pencereler.kapat()

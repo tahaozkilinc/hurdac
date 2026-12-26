@@ -41,6 +41,7 @@ const YERLESIM := {
 	"radyator": {"pivot": Vector3(0, 0.58, 1.84), "disari": Vector3(0, 1, 0.15), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(-0.3, 0.80, 1.84)},
 	"motor": {"pivot": Vector3(0, 0.58, 1.30), "disari": Vector3(0, 1, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0, 0.90, 1.30)},
 	"koltuklar": {"pivot": Vector3(0, 0.6, -0.1), "disari": Vector3(1, 0.15, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.45, 0.80, 0.02)},
+	"tesisat": {"pivot": Vector3(0.05, 0.62, 0.50), "disari": Vector3(1, 0.25, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.62, 0.66, 0.46)},
 	"katalizor": {"pivot": Vector3(0.36, 0.22, 0.45), "disari": Vector3(1, -0.1, 0), "mentese": Vector3.ZERO, "aci": 0.0, "isaret": Vector3(0.88, 0.24, 0.62)},
 }
 
@@ -242,6 +243,23 @@ static func _parca_kur(kimlik: String) -> Kalip:
 				k.kutu(Vector3(s * 0.38, 1.13, -0.22), Vector3(0.24, 0.13, 0.09), Kalip.acik(DOSEME, -0.15), 0.03, Basis(Vector3.RIGHT, -0.22))
 			k.kutu(Vector3(0, 0.50, -0.68), Vector3(1.26, 0.18, 0.44), DOSEME, 0.04)
 			k.kutu(Vector3(0, 0.78, -0.94), Vector3(1.26, 0.48, 0.12), DOSEME, 0.04, Basis(Vector3.RIGHT, -0.18))
+		"tesisat":
+			# Gosterge altindaki renkli kablo demeti
+			var kablo: Array[Color] = [Color(0.86, 0.20, 0.15), Color(0.95, 0.72, 0.15), Color(0.20, 0.45, 0.80), Color(0.25, 0.62, 0.32), Color(0.85, 0.47, 0.20)]
+			for i in 5:
+				var y := 0.60 + i * 0.032
+				var z := 0.52 - (i % 2) * 0.05
+				var once := Vector3(-0.60, y, z)
+				for j in 6:
+					var x := -0.60 + (j + 1) * 0.21
+					var son := Vector3(x, y + sin(x * 7.0 + i * 1.9) * 0.045 - 0.03, z + cos(x * 6.0 + i) * 0.03)
+					k.cubuk(once, son, 0.030, kablo[i])
+					once = son
+			for x: float in [-0.60, -0.10, 0.36, 0.66]:
+				k.kutu(Vector3(x, 0.63, 0.49), Vector3(0.09, 0.15, 0.10), Color(0.90, 0.88, 0.80), 0.01)
+			for x: float in [-0.35, 0.14]:
+				k.cubuk(Vector3(x, 0.60, 0.50), Vector3(x + 0.05, 0.40, 0.46), 0.03, kablo[4])
+				k.kutu(Vector3(x + 0.05, 0.38, 0.46), Vector3(0.07, 0.07, 0.07), SIYAH)
 		"katalizor":
 			k.silindir(Vector3(0.36, 0.22, 0.22), Vector3(0.36, 0.22, 0.68), 0.095, 0.095, 10, Color(0.66, 0.60, 0.50), CELIK)
 			k.silindir(Vector3(0.36, 0.22, 0.68), Vector3(0.36, 0.22, 0.80), 0.095, 0.04, 10, CELIK)

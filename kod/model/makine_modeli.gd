@@ -19,34 +19,68 @@ static func _serit(k: Kalip, a: Vector3, b: Vector3, yukseklik: float, disari: V
 		k.dortgen(a + d * i, a + d * (i + 1), a + d * (i + 1) + u, a + d * i + u, renk, disari)
 
 
-static func pres_govde() -> Kalip:
+## Seviye 0 eski pres; yukseldikce boya, silindir ve guc unitesi buyur.
+static func pres_govde(seviye: int = 0) -> Kalip:
 	var k := Kalip.new()
+	var renk: Color = [PRES_RENGI, Color(0.16, 0.40, 0.70), Color(0.84, 0.36, 0.12), Color(0.23, 0.25, 0.30)][seviye]
+	var kalin := 0.30 + seviye * 0.05
 	k.kutu(Vector3(0, 0.06, 0), Vector3(3.6, 0.10, 5.6), KOYU)
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
-			k.kutu(Vector3(sx * 1.62, 1.75, sz * 2.45), Vector3(0.30, 3.4, 0.30), PRES_RENGI, 0.04)
+			k.kutu(Vector3(sx * 1.62, 1.75, sz * 2.45), Vector3(kalin, 3.4, kalin), renk, 0.04)
 			k.kutu(Vector3(sx * 1.62, 0.18, sz * 2.45), Vector3(0.52, 0.20, 0.52), KOYU, 0.03)
-		k.kutu(Vector3(sx * 1.62, 3.35, 0), Vector3(0.34, 0.40, 5.2), PRES_RENGI, 0.04)
+			if seviye == 3:
+				k.kutu(Vector3(sx * 1.62, 2.9, sz * 2.45), Vector3(kalin + 0.03, 0.22, kalin + 0.03), SARI)
+		k.kutu(Vector3(sx * 1.62, 3.35, 0), Vector3(kalin + 0.04, 0.40, 5.2), renk, 0.04)
 	for sz: float in [-1.0, 1.0]:
-		k.kutu(Vector3(0, 3.35, sz * 2.45), Vector3(3.5, 0.46, 0.36), PRES_RENGI, 0.04)
-	k.kutu(Vector3(0, 3.45, 0), Vector3(3.0, 0.34, 0.9), Kalip.acik(PRES_RENGI, -0.1), 0.04)
+		k.kutu(Vector3(0, 3.35, sz * 2.45), Vector3(3.5, 0.46, 0.36), renk, 0.04)
+	k.kutu(Vector3(0, 3.45, 0), Vector3(3.0, 0.34, 0.9), Kalip.acik(renk, -0.1), 0.04)
 	_serit(k, Vector3(-1.75, 3.14, 2.635), Vector3(1.75, 3.14, 2.635), 0.16, Vector3(0, 0, 1))
 	# Dikey silindirler
+	var r := 0.24 + seviye * 0.045
+	var ust := 4.45 + seviye * 0.12
+	var silindir_rengi := SARI if seviye < 3 else Color(0.93, 0.40, 0.12)
 	for sz: float in [-1.0, 1.0]:
-		k.kutu(Vector3(0, 3.45, sz * 1.3), Vector3(3.1, 0.24, 0.5), Kalip.acik(PRES_RENGI, -0.1), 0.03)
-		k.silindir(Vector3(0, 3.1, sz * 1.3), Vector3(0, 4.45, sz * 1.3), 0.24, 0.24, 12, SARI)
-		k.silindir(Vector3(0, 4.45, sz * 1.3), Vector3(0, 4.58, sz * 1.3), 0.28, 0.28, 12, KOYU)
+		k.kutu(Vector3(0, 3.45, sz * 1.3), Vector3(3.1, 0.24, 0.5), Kalip.acik(renk, -0.1), 0.03)
+		k.silindir(Vector3(0, 3.1, sz * 1.3), Vector3(0, ust, sz * 1.3), r, r, 12, silindir_rengi)
+		k.silindir(Vector3(0, ust, sz * 1.3), Vector3(0, ust + 0.13, sz * 1.3), r + 0.04, r + 0.04, 12, KOYU)
 	# Yan silindirler
 	for sz: float in [-1.0, 1.0]:
-		k.silindir(Vector3(1.55, 0.80, sz * 0.7), Vector3(2.75, 0.80, sz * 0.7), 0.15, 0.15, 10, SARI, KOYU)
+		k.silindir(Vector3(1.55, 0.80, sz * 0.7), Vector3(2.75, 0.80, sz * 0.7), 0.15, 0.15, 10, silindir_rengi, KOYU)
 	k.kutu(Vector3(2.2, 0.40, 0), Vector3(1.1, 0.75, 2.2), KOYU, 0.05)
-	# Guc unitesi
-	k.kutu(Vector3(2.75, 0.75, 2.05), Vector3(1.0, 1.3, 1.1), Color(0.78, 0.36, 0.20), 0.05)
-	for i in 5:
-		k.kutu(Vector3(2.75, 0.45 + i * 0.13, 2.61), Vector3(0.70, 0.05, 0.03), SIYAH)
-	k.silindir(Vector3(3.0, 1.4, 1.8), Vector3(3.0, 1.95, 1.8), 0.06, 0.06, 8, KOYU)
-	k.cubuk(Vector3(2.5, 1.40, 1.8), Vector3(1.75, 2.9, 1.9), 0.07, SIYAH)
+	_guc_unitesi(k, Vector3(2.75, 0, 2.05), Color(0.78, 0.36, 0.20) if seviye == 0 else Kalip.acik(renk, 0.12))
+	if seviye >= 1:
+		# Yag tanki ve borusu
+		k.silindir(Vector3(2.75, 0.55, -1.55), Vector3(2.75, 0.55, -2.55), 0.42, 0.42, 14, Kalip.acik(renk, 0.12), KOYU)
+		k.cubuk(Vector3(2.75, 0.95, -1.9), Vector3(1.75, 3.2, -1.9), 0.08, SIYAH)
+	if seviye >= 2:
+		_guc_unitesi(k, Vector3(3.85, 0, 2.05), Kalip.acik(renk, 0.05))
+		k.cubuk(Vector3(3.6, 1.40, 1.8), Vector3(1.75, 3.1, 1.5), 0.07, SIYAH)
+		# Merdiven ve ust platform korkulugu
+		for z: float in [-2.45, 2.45]:
+			for x: float in [-1.6, 0.0, 1.6]:
+				k.cubuk(Vector3(x, 3.55, z), Vector3(x, 4.05, z), 0.05, SARI)
+			k.cubuk(Vector3(-1.6, 4.05, z), Vector3(1.6, 4.05, z), 0.05, SARI)
+	if seviye == 3:
+		# Kumanda kabini ve ikaz isiklari
+		k.kutu(Vector3(3.55, 1.95, -0.2), Vector3(1.1, 1.1, 1.3), SARI, 0.05)
+		k.kutu(Vector3(3.55, 2.05, 0.46), Vector3(0.90, 0.62, 0.03), Color(0.42, 0.60, 0.68))
+		k.kutu(Vector3(4.115, 2.05, -0.2), Vector3(0.03, 0.62, 1.05), Color(0.42, 0.60, 0.68))
+		for x: float in [3.1, 4.0]:
+			for z: float in [-0.75, 0.35]:
+				k.kutu(Vector3(x, 0.7, z), Vector3(0.12, 1.4, 0.12), KOYU)
+		for x: float in [-1.5, 1.5]:
+			k.silindir(Vector3(x, 3.58, 2.45), Vector3(x, 3.84, 2.45), 0.13, 0.11, 10, Color(1.0, 0.35, 0.10))
 	return k
+
+
+static func _guc_unitesi(k: Kalip, m: Vector3, renk: Color) -> void:
+	k.kutu(m + Vector3(0, 0.75, 0), Vector3(1.0, 1.3, 1.1), renk, 0.05)
+	for i in 5:
+		k.kutu(m + Vector3(0, 0.45 + i * 0.13, 0.56), Vector3(0.70, 0.05, 0.03), SIYAH)
+	k.silindir(m + Vector3(0.25, 1.4, -0.25), m + Vector3(0.25, 1.95, -0.25), 0.06, 0.06, 8, KOYU)
+	if m.x < 3.0:
+		k.cubuk(Vector3(2.5, 1.40, 1.8), Vector3(1.75, 2.9, 1.9), 0.07, SIYAH)
 
 
 ## Yukaridan inen plaka; orijini alt yuzunun ortasidir.
@@ -103,21 +137,25 @@ static func vagonet() -> Kalip:
 	return k
 
 
-static func raf() -> Kalip:
+## z boyunca uzanan raf: her sutun 1 m, her kat 0,95 m.
+static func raf(kat_sayisi: int = 3, sutun: int = 8) -> Kalip:
 	var k := Kalip.new()
 	var mavi := Color(0.22, 0.38, 0.56)
 	var turuncu := Color(0.88, 0.46, 0.16)
-	for i in 5:
-		var z := -4.0 + i * 2.0
+	var ust := kat_sayisi * 0.95 + 0.05
+	var yari := sutun * 0.5
+	for i in sutun / 2 + 1:
+		var z := -yari + i * 2.0
 		for x: float in [-0.5, 0.5]:
-			k.kutu(Vector3(x, 1.45, z), Vector3(0.09, 2.9, 0.09), mavi)
-		k.cubuk(Vector3(-0.5, 0.5, z), Vector3(0.5, 1.5, z), 0.04, mavi)
-		k.cubuk(Vector3(0.5, 1.5, z), Vector3(-0.5, 2.5, z), 0.04, mavi)
-	for kat in 3:
+			k.kutu(Vector3(x, ust * 0.5, z), Vector3(0.09, ust, 0.09), mavi)
+		for j in kat_sayisi - 1:
+			var s := 1.0 if j % 2 == 0 else -1.0
+			k.cubuk(Vector3(-0.5 * s, 0.5 + j, z), Vector3(0.5 * s, 1.5 + j, z), 0.04, mavi)
+	for kat in kat_sayisi:
 		var y := 0.30 + kat * 0.95
 		for x: float in [-0.5, 0.5]:
-			k.kutu(Vector3(x, y, 0), Vector3(0.06, 0.12, 8.0), turuncu)
-		k.kutu(Vector3(0, y + 0.05, 0), Vector3(0.92, 0.04, 7.9), Color(0.70, 0.58, 0.42))
+			k.kutu(Vector3(x, y, 0), Vector3(0.06, 0.12, sutun), turuncu)
+		k.kutu(Vector3(0, y + 0.05, 0), Vector3(0.92, 0.04, sutun - 0.1), Color(0.70, 0.58, 0.42))
 	return k
 
 

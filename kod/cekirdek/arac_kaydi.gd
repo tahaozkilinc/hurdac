@@ -11,6 +11,8 @@ var taban: int
 var parcalar: Dictionary = {}
 ## ad -> {litre, bosaldi, ilerleme}
 var sivilar: Dictionary = {}
+## Lift gibi ekipman parcanin hasarsiz cikmasini saglar, degeri artirir.
+var deger_carpani := 1.0
 
 
 static func uret(arac_turu: String, zar: RandomNumberGenerator, en_fazla_fiyat: int = -1) -> AracKaydi:
@@ -43,7 +45,7 @@ static func uret(arac_turu: String, zar: RandomNumberGenerator, en_fazla_fiyat: 
 	k.istenen = int(snappedf(lerpf(fiyat[0], fiyat[1], carpan), 50))
 	if en_fazla_fiyat >= 0:
 		k.istenen = mini(k.istenen, int(floorf(en_fazla_fiyat / 50.0) * 50))
-	k.taban = int(k.istenen * zar.randf_range(pazarlik["saticinin_tabani_en_az"], pazarlik["saticinin_tabani_en_cok"]))
+	k.taban = int(snappedf(k.istenen * zar.randf_range(pazarlik["saticinin_tabani_en_az"], pazarlik["saticinin_tabani_en_cok"]), 10))
 	return k
 
 
@@ -76,7 +78,7 @@ func sokulebilirler() -> Array[String]:
 
 func parca_degeri(kimlik: String) -> int:
 	var p: Dictionary = parcalar[kimlik]
-	return int(snappedf(float(Veri.parcalar()[p["tur"]]["deger"]) * float(p["durum"]), 10))
+	return int(snappedf(float(Veri.parcalar()[p["tur"]]["deger"]) * float(p["durum"]) * deger_carpani, 10))
 
 
 func kalan_parca_degeri() -> int:
@@ -110,3 +112,48 @@ func dolu_sivilar() -> Array[String]:
 		if not sivilar[ad]["bosaldi"]:
 			liste.append(ad)
 	return liste
+
+
+## Aracin genel hali: parcalarin ortalama durumu.
+func genel_durum() -> float:
+	var ort := 0.0
+	for kimlik: String in parcalar:
+		ort += parcalar[kimlik]["durum"]
+	return ort / parcalar.size()
+
+
+## Yipranmis arac daha pasli gorunur.
+func pas() -> float:
+	return clampf(1.05 - genel_durum(), 0.1, 0.8)
+
+
+func sozluge() -> Dictionary:
+	return {"tur": tur, "renk": renk.to_html(false), "istenen": istenen, "taban": taban, "parcalar": parcalar.duplicate(true), "sivilar": sivilar.duplicate(true)}
+
+
+## Kayittan kurar. Oyunun sonraki surumunde eklenen parca eski kayitta yoksa eksik sayilir.
+static func yukle(d: Dictionary) -> AracKaydi:
+	if not Veri.araclar().has(d.get("tur", "")):
+		return null
+	var k := AracKaydi.new()
+	k.tur = d["tur"]
+	k.renk = Color.html(d.get("renk", "808080"))
+	k.istenen = int(d.get("istenen", 0))
+	k.taban = int(d.get("taban", 0))
+	for kimlik: String in k.tanim()["parcalar"]:
+		var e: Dictionary = d.get("parcalar", {}).get(kimlik, {})
+		k.parcalar[kimlik] = {
+			"tur": k.tanim()["parcalar"][kimlik]["tur"],
+			"durum": float(e.get("durum", 0.5)),
+			"eksik": bool(e.get("eksik", true)),
+			"sokuldu": bool(e.get("sokuldu", false)),
+			"ilerleme": float(e.get("ilerleme", 0.0)),
+		}
+	for ad: String in k.tanim()["sivilar"]:
+		var e: Dictionary = d.get("sivilar", {}).get(ad, {})
+		k.sivilar[ad] = {
+			"litre": float(e.get("litre", 0.0)),
+			"bosaldi": bool(e.get("bosaldi", true)),
+			"ilerleme": float(e.get("ilerleme", 0.0)),
+		}
+	return k

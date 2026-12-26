@@ -13,6 +13,56 @@ PARCA_RADYATOR,Radyatör
 PARCA_MOTOR,Motor
 PARCA_KOLTUKLAR,Koltuklar
 PARCA_KATALIZOR,Katalizör
+PARCA_TESISAT,Kablo Tesisatı
+METAL_DEMIR,Demir
+METAL_ALUMINYUM,Alüminyum
+METAL_BAKIR,Bakır
+YUK_ALETLER,El aletleri
+ALETLER_1,Paslı takım çantası
+ALETLER_2,Krom takım arabası
+ALETLER_3,Havalı sökme tabancası
+ALETLER_4,Profesyonel atölye
+YUK_LIFT,Lift
+LIFT_1,Takoz
+LIFT_2,Makaslı lift
+LIFT_3,Hidrolik lift
+YUK_SIVI,Sıvı boşaltma
+SIVI_UNITE_1,Tava ve varil
+SIVI_UNITE_2,Seyyar emiş ünitesi
+SIVI_UNITE_3,Emiş istasyonu
+YUK_PRES,Balya presi
+PRES_1,Eski pres
+PRES_2,Yenilenmiş pres
+PRES_3,Çift pompalı pres
+PRES_4,Ağır sanayi presi
+YUK_RAF,Parça rafı
+RAF_1,Üç katlı raf
+RAF_2,Dört katlı raf
+RAF_3,Çifte depo rafı
+YUK_FORKLIFT,Forklift ve istif
+FORKLIFT_1,Elle istif
+FORKLIFT_2,İkinci el forklift
+FORKLIFT_3,Güçlü forklift
+YUK_KASA,Metal kasaları
+KASA_1,Küçük kasalar
+KASA_2,Çelik kasalar
+KASA_3,Büyük konteynerler
+YUK_TOPLAMA,Toplama noktası
+TOPLAMA_1,Kumbara
+TOPLAMA_2,Toplama kulübesi
+TOPLAMA_3,Kantarlı kulübe
+TOPLAMA_4,Mahalle istasyonu
+ETKI_SOKUM_HIZI,Söküm hızı
+ETKI_ALT_HIZI,Alt parça ve sıvı hızı
+ETKI_PARCA_DEGERI,Parça değeri
+ETKI_SIVI_HIZI,Boşaltma hızı
+ETKI_SIVI_FIYATI,Sıvı fiyatı
+ETKI_HEPSI_BIRDEN,Hepsini birden çeker
+ETKI_PRES_HIZI,Pres hızı
+ETKI_BALYA_FIYATI,Balya fiyatı
+ETKI_RAF,Raf gözü
+ETKI_BALYA_ALANI,Balya yeri
+ETKI_TOPLAMA,Kapalıyken saatte
 SIVI_YAKIT,Yakıt
 SIVI_YAG,Motor Yağı
 SIVI_ANTIFRIZ,Antifriz
@@ -45,6 +95,7 @@ DUGME_AL,SATIN AL  %s
 DUGME_PAZARLIK,Teklif ver
 DUGME_GEC,Geç
 DUGME_ONCE_SAT,ÖNCE STOK SAT
+DUGME_PARA_YOK,PARAN YETMİYOR
 DUGME_ARACA_GIT,ARACI SÖK
 DUGME_SAT,SAT
 DUGME_PRESE,PRESE GÖNDER
@@ -69,10 +120,55 @@ PRES_BASLIK,Balya presi
 PRES_KG,Tahmini balya: %d kg
 SIVI_UYARI_BASLIK,Araçta sıvı var!
 SIVI_UYARI_METIN,Boşaltmadan preslersen %s çevre cezası yersin.
-SATIS_BASLIK,Stok satışı
+SATIS_BASLIK,Depo ve piyasa
 SATIS_PARCALAR,Parçalar
 SATIS_BALYALAR,Balyalar
 SATIS_SIVILAR,Sıvılar
-SATIS_ADET,%d adet
 SATIS_LITRE,%d litre
 SATIS_BOS,Satılacak stok yok
+SATIS_DOLULUK,%d / %d raf gözü
+SATIS_BALYA,"%d / %d adet, %s"
+SATIS_KG_FIYATI,%s TL/kg
+KG_BIRIMI,%s kg
+DUGME_RAFA_BAK,RAFA BAK
+DUGME_KAMYON_YOLDA,KAMYON YOLDA
+DUGME_YUKSELT,YÜKSELT
+DUGME_GERI,Geri
+DUGME_TAMAM,TAMAM
+DUGME_AYIR,Ayır: %s
+DUGME_KARLIYI_AYIR,KÂRLI OLANLARI AYIR (%d)
+DUGME_YENI_OYUN,Yeni oyun
+DUGME_VAZGEC,Vazgeç
+DUGME_SIFIRLA,"Evet, sil"
+RAF_BASLIK,Parça rafı  %d / %d
+RAF_ACIKLAMA,Parçayı olduğu gibi sat ya da hurdaya ayır; metali kasalara gider.
+RAF_BOS,Raf boş. Söktüğün parçalar buraya dizilir.
+RAF_SATIS,Parça satışı
+RAF_METAL_YOK,Metali yok
+RAF_KARLI_YOK,Parça satmak daha kârlı
+GRUP_SOKUM,SÖKÜM
+GRUP_ISLEME,PRES VE DEPO
+YUKSELT_SON,En üst seviye
+ETKI_VAR,Var
+ETKI_YOK,Yok
+AYAR_BASLIK,Ayarlar
+AYAR_SURUM,Sürüm: %s
+AYAR_KAYIT,Oyun kendiliğinden kaydedilir. Son kayıt: %s
+AYAR_KAYIT_YOK,Oyun kendiliğinden kaydedilir.
+AYAR_ARAC,Alınan araç: %s
+AYAR_PARCA,Sökülen parça: %s
+AYAR_SATIS,Toplam satış: %s
+YENI_OYUN_BASLIK,Baştan başla
+YENI_OYUN_METIN,Paran ve bütün yükseltmelerin silinir. Geri alınamaz.
+DONUS_BASLIK,Tekrar hoş geldin
+DONUS_SAAT,%s saat %d dakika yoktun
+DONUS_DAKIKA,%d dakika yoktun
+DONUS_KAYNAK,Sen yokken toplama noktasına hurda bırakıldı.
+DONUS_DOLU,Toplama noktası en fazla %d saatlik hurda alır.
+BILDIRIM_YUKSELDI,Kuruldu: %s
+BILDIRIM_KASA_DOLU,%s kasası dolu. Önce sat
+BILDIRIM_YEDEK,Kayıt bozulmuştu; yedekten açıldı
+BILDIRIM_KAYIT_BOZUK,Kayıt okunamadı; yeni oyun başladı
+HABER_YUKARI,Piyasa: %s fiyatı yükseliyor
+HABER_ASAGI,Piyasa: %s fiyatı düşüyor
+IPUCU_YUKSELT,Paran yetiyor: Yükselt düğmesine bak

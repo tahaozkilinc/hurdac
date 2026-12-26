@@ -1,0 +1,466 @@
+class_name Pencereler
+extends Control
+## Ekrani karartip acilan pencereler: depo ve piyasa, parca rafi, yukseltmeler, ayarlar, onay, donus.
+## Isletmeyi yalnizca okur; secimleri isaretle bildirir.
+
+signal satis_secildi(kalemler: Array[String])
+signal ayir_secildi(nolar: Array[int])
+signal yukselt_secildi(ad: String)
+signal yeni_oyun_secildi
+
+const RAF_SAYFASI := 6
+const GRUPLAR: Array[String] = ["sokum", "isleme"]
+
+var isletme: Isletme
+## Alici kamyonu yoldayken yeni satis baslatilamaz.
+var satis_suruyor := false
+var son_kayit := ""
+var acik := ""
+
+var _ara: Arayuz
+var _ortu: ColorRect
+var _satis: Dictionary = {}
+var _satis_hepsi: Button
+var _raf_baslik: Label
+var _raf_liste: VBoxContainer
+var _raf_sayfa := 0
+var _raf_sayfa_yazi: Label
+var _raf_cevirme: HBoxContainer
+var _raf_hepsi: Button
+var _yuk_sekmeler: Dictionary = {}
+var _yuk_liste: VBoxContainer
+var _yuk_grup := "sokum"
+var _ayar_metin: Label
+var _onay_baslik: Label
+var _onay_metin: Label
+var _onay_hayir: Button
+var _onay_evet: Button
+var _onay_olayi: Callable
+var _donus_metin: Label
+var _donus_para: Label
+var _donus_alt: Label
+
+
+func kur(ara: Arayuz) -> void:
+	_ara = ara
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ortu = ColorRect.new()
+	_ortu.color = Color(0, 0, 0, 0.45)
+	_ortu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ortu.visible = false
+	add_child(_ortu)
+	_satis_kur()
+	_raf_kur()
+	_yukselt_kur()
+	_ayar_kur()
+	_onay_kur()
+	_donus_kur()
+
+
+func ac(ad: String) -> void:
+	if acik != "":
+		_ara.panel(acik).visible = false
+	acik = ad
+	_ortu.visible = ad != ""
+	if ad == "":
+		return
+	_raf_sayfa = 0
+	yenile()
+	_ara.panel(ad).visible = true
+	_ara.belir(ad)
+
+
+func kapat() -> void:
+	ac("")
+
+
+## Stok, para veya fiyat degisince acik pencereyi tazeler.
+func yenile() -> void:
+	match acik:
+		"satis":
+			_satis_yaz()
+		"raf":
+			_raf_yaz()
+		"yukselt":
+			_yukselt_yaz()
+		"ayar":
+			_ayar_yaz()
+
+
+# --- Ortak parcalar -----------------------------------------------------------------
+
+func _satir(kok: Control, bosluk: int = 14) -> HBoxContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Stil.kutu(Stil.KOYU2, 26, 22, bosluk))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := Stil.yatay(20)
+	p.add_child(h)
+	kok.add_child(p)
+	return h
+
+
+func _genis(c: Control) -> Control:
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return c
+
+
+func _ortada(c: Control) -> Control:
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return c
+
+
+func _kapat_dugmesi(metin: String = "DUGME_KAPAT", olay: Callable = kapat) -> Button:
+	var b := Stil.dugme(tr(metin), Stil.GRI, "", 40, 128)
+	b.custom_minimum_size.x = 210
+	b.pressed.connect(olay)
+	return b
+
+
+static func _bosalt(kok: Node) -> void:
+	for c in kok.get_children():
+		kok.remove_child(c)
+		c.queue_free()
+
+
+# --- Depo ve piyasa -------------------------------------------------------------------
+
+func _satis_kur() -> void:
+	var v := _ara.panel_yap("satis", self)
+	v.add_child(Stil.yazi(tr("SATIS_BASLIK"), 52))
+	var liste := Stil.dikey(12)
+	v.add_child(liste)
+	for kalem in Isletme.KALEMLER:
+		var metal := Piyasa.metaller().has(kalem)
+		var h := _satir(liste, 12)
+		var ikon_adi: String = "kasa" if metal else {"parca": "raf", "balya": "balya", "sivi": "damla"}[kalem]
+		h.add_child(_ortada(Stil.resim(ikon_adi, 62, Color.html(Piyasa.metaller()[kalem]["renk"]).lightened(0.3) if metal else Color.WHITE)))
+		var y := Stil.dikey(-10)
+		h.add_child(_genis(y))
+		var ad: String = Piyasa.metaller()[kalem]["ad"] if metal else {"parca": "SATIS_PARCALAR", "balya": "SATIS_BALYALAR", "sivi": "SATIS_SIVILAR"}[kalem]
+		y.add_child(Stil.yazi(tr(ad), 40))
+		var s := {"miktar": Stil.yazi("", 32, Stil.YAZI_SOLUK, false)}
+		y.add_child(s["miktar"])
+		if metal:
+			var o := Stil.dikey(0)
+			h.add_child(_ortada(o))
+			s["grafik"] = Grafik.new()
+			s["grafik"].custom_minimum_size = Vector2(250, 50)
+			o.add_child(s["grafik"])
+			var f := Stil.yatay(10)
+			o.add_child(f)
+			s["fiyat"] = Stil.yazi("", 32, Stil.YAZI, false)
+			f.add_child(_genis(s["fiyat"]))
+			s["oran"] = Stil.yazi("", 32)
+			f.add_child(s["oran"])
+		elif kalem == "parca":
+			s["raf"] = Stil.dugme(tr("DUGME_RAFA_BAK"), Stil.MAVI, "", 34, 92)
+			s["raf"].custom_minimum_size.x = 200
+			s["raf"].pressed.connect(ac.bind("raf"))
+			h.add_child(_ortada(s["raf"]))
+		var b := Stil.dugme("", Stil.YESIL, "", 38, 92)
+		b.custom_minimum_size.x = 262
+		b.pressed.connect(_satis_sec.bind([kalem] as Array[String]))
+		h.add_child(_ortada(b))
+		s["dugme"] = b
+		_satis[kalem] = s
+	var alt := Stil.yatay(18)
+	v.add_child(alt)
+	_satis_hepsi = Stil.dugme("", Stil.YESIL, "kamyon", 44, 128)
+	_satis_hepsi.pressed.connect(func() -> void: _satis_sec(Isletme.KALEMLER))
+	alt.add_child(_genis(_satis_hepsi))
+	alt.add_child(_kapat_dugmesi())
+
+
+func _satis_sec(kalemler: Array[String]) -> void:
+	kapat()
+	satis_secildi.emit(kalemler)
+
+
+func _satis_yaz() -> void:
+	for kalem: String in _satis:
+		var s: Dictionary = _satis[kalem]
+		var deger := isletme.kalem_degeri(kalem)
+		var b: Button = s["dugme"]
+		b.text = Stil.para(deger)
+		b.disabled = deger <= 0 or satis_suruyor
+		match kalem:
+			"parca":
+				s["miktar"].text = tr("SATIS_DOLULUK") % [isletme.raf.size(), isletme.raf_kapasitesi()]
+				s["raf"].disabled = isletme.raf.is_empty()
+			"balya":
+				s["miktar"].text = tr("SATIS_BALYA") % [isletme.balyalar.size(), isletme.balya_kapasitesi(), Stil.kg(isletme.balya_kg())]
+			"sivi":
+				s["miktar"].text = tr("SATIS_LITRE") % int(isletme.sivi_litresi())
+			_:
+				s["miktar"].text = "%s / %s" % [Stil.ondalik(isletme.metaller[kalem], 1), Stil.kg(isletme.kasa_kapasitesi(kalem))]
+				s["fiyat"].text = tr("SATIS_KG_FIYATI") % Stil.ondalik(isletme.piyasa.fiyat(kalem), 1)
+				var oran := isletme.piyasa.oran(kalem)
+				s["oran"].text = Stil.yuzde(oran - 1.0)
+				s["oran"].add_theme_color_override("font_color", Stil.fiyat_rengi(oran))
+				s["grafik"].goster(isletme.piyasa.durum[kalem]["gecmis"])
+	var toplam := isletme.stok_degeri()
+	_satis_hepsi.disabled = toplam <= 0 or satis_suruyor
+	_satis_hepsi.text = tr("DUGME_KAMYON_YOLDA") if satis_suruyor else (tr("DUGME_HEPSINI_SAT") % Stil.para(toplam) if toplam > 0 else tr("SATIS_BOS"))
+
+
+# --- Parca rafi --------------------------------------------------------------------------
+
+func _raf_kur() -> void:
+	var v := _ara.panel_yap("raf", self)
+	_raf_baslik = Stil.yazi("", 50)
+	v.add_child(_raf_baslik)
+	var acik_metin := Stil.yazi(tr("RAF_ACIKLAMA"), 32, Stil.YAZI_SOLUK, false)
+	acik_metin.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(acik_metin)
+	_raf_liste = Stil.dikey(10)
+	v.add_child(_raf_liste)
+	_raf_cevirme = Stil.yatay(20)
+	_raf_cevirme.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(_raf_cevirme)
+	for yon: int in [-1, 1]:
+		var b := Stil.dugme("", Stil.MAVI, "geri" if yon < 0 else "ileri", 40, 92)
+		b.custom_minimum_size.x = 170
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.pressed.connect(func() -> void:
+			_raf_sayfa += yon
+			_raf_yaz())
+		_raf_cevirme.add_child(b)
+	_raf_sayfa_yazi = Stil.yazi("", 40)
+	_raf_sayfa_yazi.custom_minimum_size.x = 160
+	_raf_sayfa_yazi.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_raf_cevirme.add_child(_raf_sayfa_yazi)
+	_raf_cevirme.move_child(_raf_sayfa_yazi, 1)
+	var alt := Stil.yatay(18)
+	v.add_child(alt)
+	_raf_hepsi = Stil.dugme("", Stil.SARI, "ayir", 40, 128)
+	_raf_hepsi.pressed.connect(func() -> void:
+		var liste := isletme.ayirmasi_karli()
+		kapat()
+		ayir_secildi.emit(liste))
+	alt.add_child(_genis(_raf_hepsi))
+	alt.add_child(_kapat_dugmesi("DUGME_GERI", ac.bind("satis")))
+
+
+func _raf_yaz() -> void:
+	_bosalt(_raf_liste)
+	_raf_baslik.text = tr("RAF_BASLIK") % [isletme.raf.size(), isletme.raf_kapasitesi()]
+	# Ayirmasi en karli parca en ustte
+	var sirali := isletme.raf.duplicate()
+	sirali.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var fa: int = isletme.hurda_degeri(a["tur"]) - a["deger"]
+		var fb: int = isletme.hurda_degeri(b["tur"]) - b["deger"]
+		return a["no"] < b["no"] if fa == fb else fa > fb)
+	var sayfa_sayisi := maxi(1, ceili(sirali.size() / float(RAF_SAYFASI)))
+	_raf_sayfa = clampi(_raf_sayfa, 0, sayfa_sayisi - 1)
+	for p: Dictionary in sirali.slice(_raf_sayfa * RAF_SAYFASI, (_raf_sayfa + 1) * RAF_SAYFASI):
+		_raf_satiri(p)
+	if sirali.is_empty():
+		_raf_liste.add_child(Stil.yazi(tr("RAF_BOS"), 36, Stil.YAZI_SOLUK, false))
+	_raf_cevirme.visible = sayfa_sayisi > 1
+	_raf_sayfa_yazi.text = "%d / %d" % [_raf_sayfa + 1, sayfa_sayisi]
+	(_raf_cevirme.get_child(0) as Button).disabled = _raf_sayfa == 0
+	(_raf_cevirme.get_child(2) as Button).disabled = _raf_sayfa == sayfa_sayisi - 1
+	var n := isletme.ayirmasi_karli().size()
+	_raf_hepsi.disabled = n == 0
+	_raf_hepsi.text = tr("DUGME_KARLIYI_AYIR") % n if n > 0 else tr("RAF_KARLI_YOK")
+
+
+func _raf_satiri(p: Dictionary) -> void:
+	var h := _satir(_raf_liste, 8)
+	var y := Stil.dikey(-10)
+	h.add_child(_genis(y))
+	y.add_child(Stil.yazi(tr(Veri.parcalar()[p["tur"]]["ad"]), 39))
+	y.add_child(Stil.yazi(Stil.durum_yazisi(p["durum"]), 31, Stil.durum_rengi(p["durum"]), false))
+	var s := Stil.dikey(-10)
+	h.add_child(_ortada(s))
+	for metin: Array in [[tr("RAF_SATIS"), 28, Stil.YAZI_SOLUK], [Stil.para(p["deger"]), 37, Stil.YAZI]]:
+		var l := Stil.yazi(metin[0], metin[1], metin[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		s.add_child(l)
+	var hurda := isletme.hurda_degeri(p["tur"])
+	var b := Stil.dugme(tr("DUGME_AYIR") % Stil.para(hurda) if hurda > 0 else tr("RAF_METAL_YOK"), Stil.SARI if hurda > int(p["deger"]) else Stil.GRI, "ayir" if hurda > 0 else "", 35, 92)
+	b.custom_minimum_size.x = 350
+	b.disabled = hurda <= 0
+	b.pressed.connect(func() -> void: ayir_secildi.emit([p["no"]] as Array[int]))
+	h.add_child(_ortada(b))
+
+
+# --- Yukseltmeler ----------------------------------------------------------------------------
+
+func _yukselt_kur() -> void:
+	var v := _ara.panel_yap("yukselt", self)
+	var ust := Stil.yatay(16)
+	v.add_child(ust)
+	for g in GRUPLAR:
+		var b := Stil.dugme("", Stil.GRI, "", 40, 108)
+		b.pressed.connect(func() -> void:
+			_yuk_grup = g
+			_yukselt_yaz())
+		ust.add_child(_genis(b))
+		_yuk_sekmeler[g] = b
+	_yuk_liste = Stil.dikey(12)
+	v.add_child(_yuk_liste)
+	v.add_child(_kapat_dugmesi())
+
+
+func _yukselt_yaz() -> void:
+	for g: String in _yuk_sekmeler:
+		var n := 0
+		for ad: String in Veri.yukseltmeler():
+			n += int(Veri.yukseltmeler()[ad]["grup"] == g and isletme.yukseltilebilir_mi(ad))
+		var b: Button = _yuk_sekmeler[g]
+		b.text = tr("GRUP_" + g.to_upper()) + ("  (%d)" % n if n > 0 else "")
+		b.modulate = Color.WHITE if g == _yuk_grup else Color(1, 1, 1, 0.5)
+	_bosalt(_yuk_liste)
+	for ad: String in Veri.yukseltmeler():
+		if Veri.yukseltmeler()[ad]["grup"] == _yuk_grup:
+			_yukselt_karti(ad)
+
+
+func _yukselt_karti(ad: String) -> void:
+	var y: Dictionary = Veri.yukseltmeler()[ad]
+	var liste: Array = y["seviyeler"]
+	var s: int = isletme.seviyeler[ad]
+	var son := s >= liste.size() - 1
+	var h := _satir(_yuk_liste, 14)
+	h.add_child(_ortada(Stil.resim(y["ikon"], 84, Stil.SARI if s > 0 else Color.WHITE)))
+	var o := Stil.dikey(-4)
+	h.add_child(_genis(o))
+	var ust := Stil.yatay(16)
+	o.add_child(ust)
+	ust.add_child(Stil.yazi(tr(y["ad"]), 42))
+	var noktalar := Stil.yatay(6)
+	ust.add_child(_ortada(noktalar))
+	for i in liste.size():
+		var n := Panel.new()
+		n.custom_minimum_size = Vector2(26, 12)
+		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		n.add_theme_stylebox_override("panel", Stil.kutu(Stil.SARI if i <= s else Color(1, 1, 1, 0.18), 6, 0, 0))
+		noktalar.add_child(n)
+	o.add_child(Stil.yazi(tr(liste[mini(s + 1, liste.size() - 1)]["ad"]), 34, Stil.YESIL.lightened(0.3)))
+	for g: Array in y["goster"]:
+		var e := Stil.yatay(10)
+		o.add_child(e)
+		e.add_child(Stil.yazi(tr(g[1]), 32, Stil.YAZI_SOLUK, false))
+		e.add_child(Stil.yazi(_etki_yazisi(liste[s][g[0]], g[2]), 33))
+		if not son and liste[s][g[0]] != liste[s + 1][g[0]]:
+			e.add_child(_ortada(Stil.resim("ileri", 20, Stil.YAZI_SOLUK)))
+			e.add_child(Stil.yazi(_etki_yazisi(liste[s + 1][g[0]], g[2]), 33, Stil.SARI))
+	if son:
+		var t := Stil.yazi(tr("YUKSELT_SON"), 32, Stil.YESIL.lightened(0.2))
+		t.custom_minimum_size.x = 250
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		h.add_child(_ortada(t))
+		return
+	var b := Stil.dugme(Stil.para(isletme.yukseltme_bedeli(ad)), Stil.SARI, "", 38, 108)
+	b.custom_minimum_size.x = 262
+	b.disabled = not isletme.yukseltilebilir_mi(ad)
+	b.pressed.connect(func() -> void: yukselt_secildi.emit(ad))
+	h.add_child(_ortada(b))
+
+
+func _etki_yazisi(deger: float, tip: String) -> String:
+	match tip:
+		"kat":
+			return "x" + Stil.ondalik(deger, 2)
+		"yuzde":
+			return Stil.yuzde(deger - 1.0)
+		"kg":
+			return Stil.kg(deger)
+		"para":
+			return Stil.para(int(deger))
+		"var":
+			return tr("ETKI_VAR") if deger > 0.0 else tr("ETKI_YOK")
+	return Stil.sayi(int(deger))
+
+
+# --- Ayarlar, onay, donus -------------------------------------------------------------------------
+
+func _ayar_kur() -> void:
+	var v := _ara.panel_yap("ayar", self)
+	v.add_child(Stil.yazi(tr("AYAR_BASLIK"), 52))
+	_ayar_metin = Stil.yazi("", 36, Stil.YAZI, false)
+	_ayar_metin.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_ayar_metin)
+	var h := Stil.yatay(18)
+	v.add_child(h)
+	var yeni := Stil.dugme(tr("DUGME_YENI_OYUN"), Stil.KIRMIZI, "", 42)
+	yeni.pressed.connect(func() -> void:
+		onay(tr("YENI_OYUN_BASLIK"), tr("YENI_OYUN_METIN"), tr("DUGME_VAZGEC"), "", tr("DUGME_SIFIRLA"), yeni_oyun_secildi.emit))
+	h.add_child(_genis(yeni))
+	h.add_child(_kapat_dugmesi())
+
+
+func _ayar_yaz() -> void:
+	var i := isletme.istatistik
+	_ayar_metin.text = "\n".join([
+		tr("AYAR_SURUM") % ProjectSettings.get_setting("application/config/version"),
+		tr("AYAR_KAYIT") % son_kayit if son_kayit != "" else tr("AYAR_KAYIT_YOK"),
+		tr("AYAR_ARAC") % Stil.sayi(i["arac"]),
+		tr("AYAR_PARCA") % Stil.sayi(i["parca"]),
+		tr("AYAR_SATIS") % Stil.para(i["satis"]),
+	])
+
+
+func _onay_kur() -> void:
+	var v := _ara.panel_yap("onay", self)
+	var h := Stil.yatay(20)
+	v.add_child(h)
+	h.add_child(Stil.resim("uyari", 84))
+	_onay_baslik = Stil.yazi("", 50)
+	h.add_child(_onay_baslik)
+	_onay_metin = Stil.yazi("", 38, Stil.YAZI, false)
+	_onay_metin.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_onay_metin)
+	var d := Stil.yatay(18)
+	v.add_child(d)
+	_onay_hayir = Stil.dugme("", Stil.YESIL, "damla", 42)
+	_onay_hayir.pressed.connect(kapat)
+	d.add_child(_genis(_onay_hayir))
+	_onay_evet = Stil.dugme("", Stil.KIRMIZI, "", 42)
+	_onay_evet.pressed.connect(func() -> void:
+		kapat()
+		_onay_olayi.call())
+	d.add_child(_genis(_onay_evet))
+
+
+func onay(baslik: String, metin: String, hayir: String, hayir_ikonu: String, evet: String, olay: Callable) -> void:
+	_onay_baslik.text = baslik
+	_onay_metin.text = metin
+	_onay_hayir.text = hayir
+	_onay_hayir.icon = Stil.ikon(hayir_ikonu) if hayir_ikonu != "" else null
+	_onay_evet.text = evet
+	_onay_olayi = olay
+	ac("onay")
+
+
+func _donus_kur() -> void:
+	var v := _ara.panel_yap("donus", self)
+	var h := Stil.yatay(22)
+	v.add_child(h)
+	h.add_child(Stil.resim("toplama", 92, Stil.SARI))
+	var y := Stil.dikey(-8)
+	h.add_child(_genis(y))
+	y.add_child(Stil.yazi(tr("DONUS_BASLIK"), 52))
+	_donus_metin = Stil.yazi("", 36, Stil.YAZI_SOLUK, false)
+	y.add_child(_donus_metin)
+	_donus_para = Stil.yazi("", 92, Stil.SARI)
+	_donus_para.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_donus_para)
+	_donus_alt = Stil.yazi("", 32, Stil.YAZI_SOLUK, false)
+	_donus_alt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_donus_alt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_donus_alt)
+	var b := Stil.dugme(tr("DUGME_TAMAM"), Stil.YESIL, "", 48)
+	b.pressed.connect(kapat)
+	v.add_child(b)
+
+
+func donus(gecen_sn: float, gelir: int) -> void:
+	var dakika := int(gecen_sn / 60.0)
+	_donus_metin.text = tr("DONUS_SAAT") % [Stil.sayi(dakika / 60), dakika % 60] if dakika >= 60 else tr("DONUS_DAKIKA") % dakika
+	_donus_para.text = "+" + Stil.para(gelir)
+	var en_fazla := int(Veri.ekonomi()["kapali_gelir"]["en_fazla_saat"])
+	_donus_alt.text = tr("DONUS_DOLU") % en_fazla if gecen_sn > en_fazla * 3600.0 else tr("DONUS_KAYNAK")
+	ac("donus")

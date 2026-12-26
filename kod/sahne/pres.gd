@@ -7,6 +7,7 @@ const PLAKA_UST := 2.42
 const EZIK := 0.52
 const BALYA_BOY := 0.74
 
+var _govde: MeshInstance3D
 var _plaka: MeshInstance3D
 var _sag: MeshInstance3D
 var _sol: MeshInstance3D
@@ -16,7 +17,7 @@ var _oran := 0.0
 
 
 func _ready() -> void:
-	add_child(MakineModeli.pres_govde().dugum())
+	_govde = _ekle(MakineModeli.pres_govde())
 	add_child(MakineModeli.ruloban().dugum())
 	_plaka = _ekle(MakineModeli.pres_plaka())
 	_sag = _ekle(MakineModeli.pres_yan_duvar(true))
@@ -26,6 +27,10 @@ func _ready() -> void:
 	_arka = _ekle(MakineModeli.pres_kapak())
 	_arka.rotation.y = PI
 	ayarla(0.0, null)
+
+
+func seviye_ver(seviye: int) -> void:
+	_govde.mesh = MakineModeli.pres_govde(seviye).mesh()
 
 
 func _ekle(k: Kalip) -> MeshInstance3D:

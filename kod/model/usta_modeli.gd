@@ -37,17 +37,12 @@ static func kur(tulum: Color = Color(0.20, 0.36, 0.60), baret: Color = Color(0.9
 		kol.kutu(Vector3(0, -0.13, 0), Vector3(0.13, 0.28, 0.14), Color(0.84, 0.80, 0.70), 0.03)
 		kol.kutu(Vector3(0, -0.34, 0), Vector3(0.10, 0.18, 0.11), TEN, 0.02)
 		kol.kutu(Vector3(0, -0.46, 0), Vector3(0.13, 0.12, 0.13), Color(0.74, 0.42, 0.20), 0.03)
-		if ad == "sag":
-			# Buyuk boru anahtari: kol uzatilinca one bakar
-			kol.cubuk(Vector3(0, -0.46, 0.03), Vector3(0, -0.84, 0.06), 0.05, Color(0.72, 0.16, 0.12))
-			kol.kutu(Vector3(0, -0.88, 0.09), Vector3(0.06, 0.10, 0.17), AracModeli.CELIK, 0.01)
-			kol.kutu(Vector3(0, -0.97, 0.15), Vector3(0.06, 0.10, 0.05), AracModeli.CELIK, 0.01)
-			kol.kutu(Vector3(0, -0.95, 0.03), Vector3(0.06, 0.07, 0.05), AracModeli.CELIK, 0.01)
 		e["kol_" + ad] = _ekle(kok, kol, Vector3(s * 0.31, 1.34, 0))
 		var bacak := Kalip.new()
 		bacak.kutu(Vector3(0, -0.32, 0), Vector3(0.17, 0.62, 0.20), tulum, 0.03)
 		bacak.kutu(Vector3(0, -0.74, 0.03), Vector3(0.18, 0.20, 0.30), BOT, 0.04)
 		e["bacak_" + ad] = _ekle(kok, bacak, Vector3(s * 0.115, 0.84, 0))
+	e["alet"] = _ekle(e["kol_sag"], EkipmanModeli.el_aleti(0), Vector3.ZERO)
 	return e
 
 

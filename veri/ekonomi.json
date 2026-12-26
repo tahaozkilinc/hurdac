@@ -1,11 +1,20 @@
 {
 	"baslangic_parasi": 15000,
-	"metal_fiyatlari_tl_kg": {
-		"demir": 12.0
+	"metaller": {
+		"demir": { "ad": "METAL_DEMIR", "tl_kg": 12, "oynaklik": 0.035, "renk": "#9a6b52" },
+		"aluminyum": { "ad": "METAL_ALUMINYUM", "tl_kg": 85, "oynaklik": 0.045, "renk": "#c9d1d8" },
+		"bakir": { "ad": "METAL_BAKIR", "tl_kg": 380, "oynaklik": 0.055, "renk": "#d9793a" }
 	},
-	"alan": {
-		"raf_kapasitesi": 24,
-		"balya_kapasitesi": 6
+	"piyasa": {
+		"adim_sn": 40,
+		"en_dusuk_oran": 0.65,
+		"en_yuksek_oran": 1.50,
+		"ortalamaya_donus": 0.05,
+		"haber_ihtimali": 0.05,
+		"haber_etkisi": [0.16, 0.32],
+		"haber_adimi": 3,
+		"gecmis": 24,
+		"kapaliyken_en_fazla_adim": 200
 	},
 	"parca_durumu": {
 		"en_dusuk": 0.35,
@@ -22,5 +31,9 @@
 	},
 	"pres": {
 		"basma_suresi_sn": 4.5
+	},
+	"kapali_gelir": {
+		"en_fazla_saat": 8,
+		"en_az_dakika": 5
 	}
 }

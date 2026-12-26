@@ -22,6 +22,10 @@ static func sivilar() -> Dictionary:
 	return _oku("sivilar")
 
 
+static func yukseltmeler() -> Dictionary:
+	return _oku("yukseltmeler")
+
+
 static func _oku(ad: String) -> Dictionary:
 	if _onbellek.has(ad):
 		return _onbellek[ad]

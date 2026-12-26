@@ -45,6 +45,7 @@ static func _zemin() -> Kalip:
 	_yer(k, -3.0, 3.0, -12.0, -5.3, 0.012, Kalip.acik(BETON, -0.06))
 	_yer(k, -7.0, -3.0, -10.4, -6.6, 0.010, Kalip.acik(BETON, -0.10))
 	_yer(k, -7.2, -5.1, -4.4, 4.8, 0.010, Kalip.acik(BETON, -0.03))
+	_yer(k, 3.2, 7.4, 4.0, 5.9, 0.010, Kalip.acik(BETON, -0.05))
 	for i in 5:
 		_yer(k, -2.5, 2.5, -2.02 + i * 1.3, -1.99 + i * 1.3, 0.014, Kalip.acik(BETON, -0.22))
 	for i in 26:
@@ -128,7 +129,7 @@ static func _yapilar() -> Kalip:
 			k.kutu(Vector3(s, 0.35 + i * 0.42, Yerler.SAHA_ON), Vector3(0.30, 0.16, 0.30), Color(0.15, 0.15, 0.16))
 	_baraka(k, Vector3(-3.6, 0, -11.4))
 	# Lastik yiginlari
-	for t: Vector3 in [Vector3(6.6, 0, -1.2), Vector3(6.5, 0, -2.1), Vector3(5.8, 0, -1.6), Vector3(5.6, 0, 7.8)]:
+	for t: Vector3 in [Vector3(6.6, 0, -4.4), Vector3(6.5, 0, -5.3), Vector3(5.8, 0, -4.9), Vector3(-3.7, 0, 5.4)]:
 		var kat := 2 + zar.randi() % 4
 		for i in kat:
 			_lastik(k, t + Vector3(zar.randf_range(-0.05, 0.05), i * 0.22, zar.randf_range(-0.05, 0.05)))
@@ -145,12 +146,11 @@ static func _yapilar() -> Kalip:
 		else:
 			k.kutu(m, Vector3(zar.randf_range(0.4, 1.2), zar.randf_range(0.06, 0.4), zar.randf_range(0.3, 0.9)), renk, 0.0, yon)
 	k.kutu(Vector3(5.2, 0.4, -10.2), Vector3(2.0, 0.8, 1.8), Color(0.34, 0.24, 0.19), 0.3)
-	# Ahsap paletler ve sandiklar
+	# Ahsap paletler
 	for i in 4:
-		k.kutu(Vector3(6.4, 0.08 + i * 0.16, 1.6), Vector3(1.2, 0.05, 1.0), Kalip.acik(AHSAP, 0.12))
+		k.kutu(Vector3(-4.6, 0.08 + i * 0.16, 7.8), Vector3(1.2, 0.05, 1.0), Kalip.acik(AHSAP, 0.12))
 		for s: float in [-0.5, 0.0, 0.5]:
-			k.kutu(Vector3(6.4 + s, 0.02 + i * 0.16, 1.6), Vector3(0.10, 0.08, 1.0), AHSAP)
-	k.kutu(Vector3(6.5, 0.35, 5.2), Vector3(0.9, 0.7, 0.8), AHSAP, 0.03, Basis(Vector3.UP, 0.3))
+			k.kutu(Vector3(-4.6 + s, 0.02 + i * 0.16, 7.8), Vector3(0.10, 0.08, 1.0), AHSAP)
 	# Aydinlatma diregi
 	k.silindir(Vector3(7.0, 0, -6.4), Vector3(7.0, 5.2, -6.4), 0.09, 0.06, 7, Color(0.42, 0.44, 0.45))
 	k.cubuk(Vector3(7.0, 5.1, -6.4), Vector3(6.0, 5.3, -6.4), 0.08, Color(0.42, 0.44, 0.45))

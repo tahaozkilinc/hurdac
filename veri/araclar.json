@@ -27,6 +27,7 @@
 			"radyator": { "tur": "radyator", "once": ["kaput"] },
 			"motor": { "tur": "motor", "once": ["kaput", "aku", "radyator"] },
 			"koltuklar": { "tur": "koltuklar", "once": ["kapi_on_sol"] },
+			"tesisat": { "tur": "tesisat", "once": ["kapi_on_sol", "koltuklar"] },
 			"katalizor": { "tur": "katalizor", "once": ["teker_on_sol"] }
 		}
 	}

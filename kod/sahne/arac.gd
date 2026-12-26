@@ -9,6 +9,7 @@ const USTA_YERI := {
 	"radyator": Vector3(1.45, 0, 1.9),
 	"motor": Vector3(1.55, 0, 0.6),
 	"koltuklar": Vector3(1.50, 0, -0.75),
+	"tesisat": Vector3(1.50, 0, -0.35),
 	"on_tampon": Vector3(1.35, 0, 2.6),
 	"farlar": Vector3(1.40, 0, 2.4),
 	"arka_tampon": Vector3(1.30, 0, -2.8),
@@ -25,16 +26,13 @@ var _parlayan := ""
 var _parlak_malzeme: ShaderMaterial
 ## Sokulen parcalarin malzemesi: ayni boya, ama arac preslenince ezilmez.
 var _raf_malzemesi: ShaderMaterial
+## Lift araci kaldirinca motor vinc kancasina carpmasin diye daha az yukselir.
+var lift_yuksekligi := 0.0
 
 
 func kur(yeni_kayit: AracKaydi) -> void:
 	kayit = yeni_kayit
-	var ort := 0.0
-	for kimlik: String in kayit.parcalar:
-		ort += kayit.parcalar[kimlik]["durum"]
-	ort /= kayit.parcalar.size()
-	# Yipranmis arac daha pasli gorunur
-	malzeme = AracModeli.arac_malzemesi(kayit.renk, clampf(1.05 - ort, 0.1, 0.8))
+	malzeme = AracModeli.arac_malzemesi(kayit.renk, kayit.pas())
 	_parlak_malzeme = malzeme.duplicate()
 	_parlak_malzeme.set_shader_parameter("parlama", 1.0)
 	_raf_malzemesi = malzeme.duplicate()
@@ -45,15 +43,21 @@ func kur(yeni_kayit: AracKaydi) -> void:
 	for kimlik: String in kayit.parcalar:
 		if not kayit.uzerinde_mi(kimlik):
 			continue
-		var pivot := Node3D.new()
-		pivot.position = AracModeli.YERLESIM[kimlik]["pivot"]
-		var d := MeshInstance3D.new()
-		d.mesh = AracModeli.parca(kimlik)
-		d.material_override = malzeme
-		d.position = -pivot.position
-		pivot.add_child(d)
+		var pivot := parca_yap(kimlik, malzeme)
 		add_child(pivot)
 		_parcalar[kimlik] = pivot
+
+
+## Mentesesi orijinde olan tek parca dugumu.
+static func parca_yap(kimlik: String, m: Material) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = AracModeli.YERLESIM[kimlik]["pivot"]
+	var d := MeshInstance3D.new()
+	d.mesh = AracModeli.parca(kimlik)
+	d.material_override = m
+	d.position = -pivot.position
+	pivot.add_child(d)
+	return pivot
 
 
 func isaret_yeri(kimlik: String) -> Vector3:
@@ -113,7 +117,7 @@ func ilerleme_goster(kimlik: String, oran: float, calisiyor: bool) -> void:
 		titreme = sin(Time.get_ticks_msec() * 0.045) * (0.006 + 0.014 * oran)
 	var cikis := disari(kimlik) * (0.10 * smoothstep(0.35, 1.0, oran))
 	if kimlik == "motor":
-		cikis = Vector3(0, 0.95 * smoothstep(0.45, 1.0, oran), 0)
+		cikis = Vector3(0, (0.95 - lift_yuksekligi * 0.9) * smoothstep(0.45, 1.0, oran), 0)
 		if oran > 0.45:
 			titreme *= 2.0
 	pivot.position = y["pivot"] + cikis
