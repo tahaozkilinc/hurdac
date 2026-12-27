@@ -75,6 +75,10 @@ func _oyna() -> void:
 			await _sefer()
 		"restore":
 			await _restore()
+		"hat":
+			await _hat()
+		"isci":
+			await _isci()
 		_:
 			# a_taksi, a_gemi ...: o araci bastan sona isler
 			await _arac_isle(senaryo.trim_prefix("a_"))
@@ -272,6 +276,8 @@ func _kurulum_bekle() -> void:
 ## En ust seviye ekipmanla bir arac: sivilar birden bosalir, sokum ve pres hizlanir, forklift istifler.
 func _tam_seviye() -> void:
 	for ad: String in oyun.isletme.seviyeler:
+		if Veri.yukseltmeler()[ad]["grup"] in ["hat", "isci"]:
+			continue
 		oyun.isletme.seviyeler[ad] = Isletme.seviye_listesi(ad).size() - 1
 		oyun._ekipman.kur(ad, oyun.isletme.seviyeler[ad])
 	oyun._ekipman.kasalari_doldur(oyun.isletme)
@@ -321,6 +327,135 @@ func _tam_seviye() -> void:
 	denetle(oyun._balyalar[0].global_position.distance_to(Yerler.balya_yeri(0)) < 0.05, "balya istifte")
 	denetle(oyun._forklift.position.distance_to(Yerler.FORKLIFT_PARK) < 0.05, "forklift yerine dondu")
 	await cek("istif")
+
+
+func _seviye(ad: String, n: int) -> void:
+	oyun.isletme.seviyeler[ad] = n
+	oyun._ekipman.kur(ad, n)
+
+
+## Shredder hatti: dugmeden alinir, istifteki balyayi kepce tasir, metaller kasalara akar.
+func _hat() -> void:
+	oyun.isletme.gelir_ekle(5000000)
+	_seviye("kasa", 2)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await dugme("SATIN AL")
+	await durum_bekle(Oyun.Durum.SOKUM, 14)
+	await bekle(1.0)
+	for n in 3:
+		oyun.isletme.balyalar.append({"kg": 700.0, "carpan": 1.0, "renk": ["b8433a", "3f6f9e", "d9a13b"][n], "tohum": n})
+		var b := oyun._balya_yap(oyun.isletme.balyalar[-1])
+		oyun.add_child(b)
+		b.position = Yerler.balya_yeri(n)
+		oyun._balyalar.append(b)
+	await dugme_ikon("geri")
+	await bekle(0.6)
+	await dugme("YÜKSELT")
+	await bekle(0.4)
+	await dugme("HAT")
+	await bekle(0.4)
+	await cek("sekme")
+	denetle(_dugmeler(oyun.arayuz).filter(func(b: Button) -> bool: return b.text == "Önce shredder" and b.disabled).size() == 2, "ayirici ve kepce shredder bekliyor")
+	await dugme("240.000 TL")
+	await _kurulum_bekle()
+	denetle(oyun.isletme.hat_var(), "shredder alindi")
+	await _hat_dugmesi()
+	await bekle(1.2)
+	var istif := oyun._balyalar[1].global_position if oyun._balyalar.size() > 1 else Vector3.ZERO
+	denetle(oyun._balyalar.size() == 2 and istif != Vector3.ZERO, "kepce bir balya aldi")
+	for f: float in [0.36, 0.62, 0.86]:
+		while oyun.isletme.hat["besleme"] < f and oyun.isletme.hat_durumu() == "besleme":
+			await bekle(0.05)
+		await cek("besleme")
+	await bekle(5.0)
+	await cek("parcalama")
+	denetle(oyun.isletme.hat_durumu() == "parcalama" and oyun.isletme.metaller["demir"] > 0.0, "metaller ayriliyor")
+	await dugme("DURDUR")
+	while oyun.isletme.istatistik["parcalanan"] == 0:
+		await bekle(0.2)
+	await bekle(1.5)
+	denetle(oyun.isletme.hat_durumu() == "kapali" and oyun._balyalar.size() == 2, "durdurulan hat yeni balya almadi")
+	await cek("durdu")
+	oyun.isletme.metaller["bakir"] = oyun.isletme.kasa_kapasitesi("bakir")
+	await dugme("ÇALIŞTIR")
+	while oyun.isletme.hat_durumu() == "besleme":
+		await bekle(0.2)
+	await bekle(2.0)
+	denetle(oyun.isletme.hat_durumu() == "dolu:bakir", "bakir kasasi dolunca hat bekliyor")
+	await cek("dolu")
+	oyun.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+	await bekle(1.5)
+	denetle(oyun.arayuz.acik_panel() == "genel", "geri tusu genel gorunume dondurur")
+	await cek("genel")
+	for ad: String in ["shredder", "ayirici", "kepce", "kasa", "pres"]:
+		_seviye(ad, Isletme.seviye_listesi(ad).size() - 1)
+	oyun._ekipman.kasalari_doldur(oyun.isletme)
+	oyun.isletme.sat(["bakir"] as Array[String])
+	await _hat_dugmesi()
+	await bekle(4.0)
+	await cek("en_ust")
+
+
+## Butun isciler: oyuncu yalniz satin alir, gerisi kendiliginden yurur.
+func _isci() -> void:
+	oyun.isletme.gelir_ekle(5000000)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await dugme("SATIN AL")
+	await durum_bekle(Oyun.Durum.SOKUM, 14)
+	await bekle(1.0)
+	await dugme_ikon("geri")
+	await bekle(0.6)
+	for bedel: String in ["35.000 TL", "55.000 TL", "90.000 TL"]:
+		await dugme("YÜKSELT")
+		await bekle(0.4)
+		if oyun.arayuz.pencereler._yuk_grup != "isci":
+			await dugme("İŞÇİ")
+			await bekle(0.4)
+		if bedel.begins_with("35"):
+			await cek("sekme")
+		await dugme(bedel)
+		await bekle(1.6)
+		await cek("ise_alindi")
+		await _kurulum_bekle()
+	denetle(oyun._ekipman.sokumcu != null and oyun._ekipman.presci != null and oyun._ekipman.satisci != null, "uc isci de sahada")
+	await dugme("ARACI SÖK")
+	await bekle(6.0)
+	await cek("sokumcu")
+	# Oyuncu yardim eder: isciyle ayni anda baska parcada
+	var once := oyun.isletme.raf.size()
+	for n in 3:
+		var bos := oyun.arayuz.isaretler.liste.filter(func(i: Dictionary) -> bool: return i["kimlik"] != oyun._isci_isi)
+		if not bos.is_empty():
+			await isaret_tut(bos[0]["kimlik"], n == 1)
+	denetle(oyun.isletme.raf.size() > once, "ikisi birlikte sokuyor")
+	await dugme_ikon("geri")
+	var t := 0.0
+	while oyun.durum != Oyun.Durum.PRES and t < 200.0:
+		await bekle(0.5)
+		t += 0.5
+	denetle(oyun.durum == Oyun.Durum.PRES, "dokunmadan sokuldu ve prese gitti: %.0f sn" % t)
+	await bekle(3.0)
+	await cek("presci")
+	t = 0.0
+	while oyun.isletme.istatistik["balya"] == 0 and t < 30.0:
+		await bekle(0.5)
+		t += 0.5
+	denetle(oyun.isletme.istatistik["balya"] == 1 and oyun.isletme.istatistik["ceza"] == 0, "presci cezasiz basti")
+	await durum_bekle(Oyun.Durum.TEKLIF, 30)
+	while oyun.isletme.rafta_yer_var():
+		_rafa_koy("bagaj", 100)
+	var para := oyun.isletme.para
+	await bekle(4.0)
+	await cek("satisci")
+	t = 0.0
+	while oyun.isletme.raf.size() > 0 and t < 25.0:
+		await bekle(0.5)
+		t += 0.5
+	denetle(oyun.isletme.raf.is_empty() and oyun.isletme.para > para, "satisci dolan rafi satti")
+
+
+func _hat_dugmesi() -> void:
+	await _dugmeye_bas(oyun.arayuz._hat, "hat")
 
 
 ## Hurdaya ayirma ve metal satisi pencerelerden.
@@ -442,7 +577,7 @@ func _uzun() -> void:
 	var dakika := float(Oyun._arg("dakika", "20"))
 	# Tek tohumlar fakir baslar, ciftler butun ekipmana ulasacak kadar zengin
 	var zengin := zar.seed % 2 == 0
-	oyun.isletme.gelir_ekle(900000 if zengin else 30000)
+	oyun.isletme.gelir_ekle(3500000 if zengin else 30000)
 	var gecen := 0.0
 	var son_durum := oyun.durum
 	var ayni := 0.0
@@ -496,6 +631,23 @@ func _uzun() -> void:
 		son_balya = balya
 		var saglam := oyun._raf._nolar.size() == oyun.isletme.raf.size() and oyun._balyalar.size() == oyun.isletme.balyalar.size() and oyun.isletme.para >= 0
 		saglam = saglam and oyun.isletme.raf.size() <= oyun.isletme.raf_kapasitesi() and oyun.isletme.balyalar.size() <= oyun.isletme.balya_kapasitesi()
+		saglam = saglam and (oyun._ekipman.hat._balya != null) == not oyun.isletme.hat["balya"].is_empty()
+		if saglam and ayni > 240.0 and oyun.durum == Oyun.Durum.SOKUM:
+			# Rastgele oyuncu oyalanmis olabilir: duzgun basinca ilerliyorsa oyun takilmamistir
+			print("  oyalanma: yakin %s panel %s pencere %s kurulum %s" % [oyun._yakin, oyun.arayuz.acik_panel(), oyun.arayuz.pencereler.acik, oyun._kuruluyor])
+			oyun.arayuz.pencereleri_kapat()
+			if oyun.arayuz.acik_panel() == "hat":
+				await dugme_ikon("geri")
+				await bekle(0.5)
+			if not oyun._yakin:
+				await dugme("ARACI SÖK")
+				await bekle(0.8)
+			await dugme("PRESE GÖNDER")
+			await bekle(0.5)
+			if oyun.arayuz.pencereler.acik == "onay":
+				await dugme("Yine de presle")
+			await bekle(1.0)
+			ayni = 0.0 if oyun.durum != Oyun.Durum.SOKUM else ayni
 		if not saglam or ayni > 240.0:
 			denetle(false, "dakika %.1f durum %s sure %.0f raf %d/%d balya %d/%d para %d kurulum %s satis %s" % [gecen / 60.0, Oyun.Durum.find_key(oyun.durum), ayni, oyun._raf._nolar.size(), oyun.isletme.raf.size(), oyun._balyalar.size(), oyun.isletme.balyalar.size(), oyun.isletme.para, oyun._kuruluyor, oyun._satis_suruyor])
 			break

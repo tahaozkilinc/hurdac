@@ -11,6 +11,9 @@ signal diger_yan_basildi
 signal prese_basildi
 signal pres_tutuldu(basili: bool)
 signal restore_basildi
+signal hat_istendi
+signal hat_geri
+signal hat_cevir
 signal pencere_istendi(ad: String)
 
 var dokunma: DokunmaAlani
@@ -55,6 +58,11 @@ var _g_arac: Button
 var _s_restore: Button
 var _r_ilerleme: ProgressBar
 var _r_yazi: Label
+var _hat: Button
+var _h_durum: Label
+var _h_ilerleme: ProgressBar
+var _h_kazanc: Label
+var _h_dugme: Button
 var _sefer: Button
 var _sefer_yazi: String = "-"
 
@@ -74,6 +82,7 @@ func _ready() -> void:
 	_sokum_kur()
 	_pres_kur()
 	_restore_kur()
+	_hat_kur()
 	_kose_kur()
 	pencereler = Pencereler.new()
 	_kok.add_child(pencereler)
@@ -108,6 +117,7 @@ func _yerlestir() -> void:
 	_ipucu.offset_top = 132 + g.x
 	_surum.position = Vector2(_ust.position.x + 12, 116 + g.x)
 	_sefer.position = Vector2(_ust.position.x, 200 + g.x)
+	_hat.position = Vector2(_ust.position.x, 300 + g.x)
 	_bildirim.offset_top = 230 + g.x
 	for ad: String in _paneller:
 		_panel_yeri(ad)
@@ -144,12 +154,12 @@ func panel_yap(ad: String, kok: Control, kutulu: bool = true) -> VBoxContainer:
 	return v
 
 
-## Alttaki paneli degistirir: "", genel, teklif, sokum, pres, restore
+## Alttaki paneli degistirir: "", genel, teklif, sokum, pres, restore, hat
 func panel_ac(ad: String) -> void:
 	if _acik_panel == ad:
 		return
 	_acik_panel = ad
-	for p: String in ["genel", "teklif", "sokum", "pres", "restore"]:
+	for p: String in ["genel", "teklif", "sokum", "pres", "restore", "hat"]:
 		_paneller[p].visible = p == ad
 	_kose.visible = ad == "teklif"
 	if ad != "":
@@ -207,6 +217,10 @@ func _ust_kur() -> void:
 	_sefer.visible = false
 	_sefer.pressed.connect(pencere_istendi.emit.bind("ilan"))
 	_kok.add_child(_sefer)
+	_hat = Stil.dugme("", Color(0.20, 0.23, 0.30), "shredder", 34, 84)
+	_hat.visible = false
+	_hat.pressed.connect(hat_istendi.emit)
+	_kok.add_child(_hat)
 	_ipucu = _serit(Color(Stil.KOYU, 0.80), 36)
 	_ipucu_yazi = _ipucu.get_child(0)
 	_ipucu.visible = false
@@ -603,6 +617,63 @@ func _restore_kur() -> void:
 func restore_goster(oran: float, satis: int) -> void:
 	_r_ilerleme.value = oran
 	_r_yazi.text = tr("RESTORE_SATIS") % Stil.para(satis)
+
+
+func _hat_kur() -> void:
+	var v := panel_yap("hat", _kok)
+	v.add_child(Stil.yazi(tr("HAT_BASLIK"), 48))
+	_h_durum = Stil.yazi("", 38, Stil.SARI)
+	v.add_child(_h_durum)
+	_h_ilerleme = Stil.ilerleme(Stil.SARI, 36)
+	v.add_child(_h_ilerleme)
+	_h_kazanc = Stil.yazi("", 32, Stil.YAZI_SOLUK, false)
+	v.add_child(_h_kazanc)
+	var alt := Stil.yatay(16)
+	v.add_child(alt)
+	var geri := _ikon_dugmesi("geri", 128, 56, Stil.GRI)
+	geri.pressed.connect(hat_geri.emit)
+	alt.add_child(geri)
+	_h_dugme = Stil.dugme("", Stil.YESIL, "shredder", 44, 128)
+	_h_dugme.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_h_dugme.pressed.connect(hat_cevir.emit)
+	alt.add_child(_h_dugme)
+
+
+## Ustteki hat dugmesi ve acilan panel saniyede bir tazelenir.
+func hat_goster(i: Isletme) -> void:
+	var d := i.hat_durumu()
+	_hat.visible = d != ""
+	if d == "":
+		return
+	var dolu := d.begins_with("dolu:")
+	var kisa := tr("HAT_KISA_CALISIYOR") % ceili(i.hat["kalan"])
+	if dolu:
+		kisa = tr("HAT_KISA_DOLU")
+	elif d == "bekliyor":
+		kisa = tr("HAT_KISA_BEKLIYOR")
+	elif d == "kapali":
+		kisa = tr("HAT_KISA_KAPALI")
+	if _hat.text != kisa:
+		_hat.text = kisa
+		_hat.reset_size()
+		Stil.renk_ver(_hat, Stil.KIRMIZI if dolu else Color(0.20, 0.23, 0.30))
+	var oran := 0.0
+	match d:
+		"kapali", "bekliyor":
+			_h_durum.text = tr("HAT_" + d.to_upper())
+		"besleme":
+			_h_durum.text = tr("HAT_BESLEME")
+		_:
+			oran = 1.0 - i.hat["kalan"] / i.hat["balya"]["kg"]
+			_h_durum.text = tr("HAT_DOLU") % tr(Piyasa.metaller()[d.trim_prefix("dolu:")]["ad"]) if dolu else tr("HAT_PARCALAMA") % Stil.kg(i.hat["kalan"])
+	_h_durum.add_theme_color_override("font_color", Color(1.0, 0.5, 0.4) if dolu else Stil.SARI)
+	_h_ilerleme.value = oran
+	_h_kazanc.text = tr("HAT_KAZANC") % [Stil.ondalik(i.piyasa.fiyat("demir") * i.etki("pres", "balya_carpani"), 1), Stil.ondalik(i.hat_kg_degeri(), 1)]
+	_h_dugme.text = tr("HAT_DURDUR" if i.hat["acik"] else "HAT_CALISTIR")
+	Stil.renk_ver(_h_dugme, Stil.GRI if i.hat["acik"] else Stil.YESIL)
+	var yazi := Stil.YAZI if i.hat["acik"] else Color(0.14, 0.12, 0.08)
+	for r: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+		_h_dugme.add_theme_color_override(r, yazi)
 
 
 # --- Pencereler ------------------------------------------------------------------------

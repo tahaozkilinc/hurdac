@@ -10,7 +10,12 @@ const AHSAP := Color(0.52, 0.38, 0.25)
 const SAC_RENKLERI: Array[Color] = [Color(0.33, 0.46, 0.52), Color(0.55, 0.36, 0.26), Color(0.42, 0.50, 0.42), Color(0.60, 0.58, 0.53), Color(0.48, 0.33, 0.28), Color(0.36, 0.42, 0.50)]
 
 
-static func kur() -> Node3D:
+## Sol citin x uzakligi; arsa buyuyunce artar.
+static var _sol := Yerler.SAHA_X
+
+
+static func kur(genis: bool = false) -> Node3D:
+	_sol = Yerler.SAHA_GENIS if genis else Yerler.SAHA_X
 	var kok := Node3D.new()
 	kok.name = "Saha"
 	kok.add_child(_zemin().dugum())
@@ -32,7 +37,7 @@ static func _zemin() -> Kalip:
 	var zar := RandomNumberGenerator.new()
 	zar.seed = 11
 	k.dortgen(Vector3(-60, -0.03, -60), Vector3(60, -0.03, -60), Vector3(60, -0.03, 60), Vector3(-60, -0.03, 60), CIM, Vector3.UP)
-	_yer(k, -Yerler.SAHA_X - 0.6, Yerler.SAHA_X + 0.6, Yerler.SAHA_ARKA - 0.6, 10.2, 0.0, TOPRAK)
+	_yer(k, -_sol - 0.6, Yerler.SAHA_X + 0.6, Yerler.SAHA_ARKA - 0.6, 10.2, 0.0, TOPRAK)
 	# Yol, kaldirim, seritler
 	_yer(k, -60, 60, 10.2, 15.4, 0.002, ASFALT)
 	k.kutu(Vector3(-32.0, 0.05, 9.95), Vector3(56.0, 0.12, 0.5), BETON)
@@ -52,6 +57,13 @@ static func _zemin() -> Kalip:
 	_yer(k, -7.0, -3.0, -10.4, -6.6, 0.010, Kalip.acik(BETON, -0.10))
 	_yer(k, -7.2, -5.1, -4.4, 4.8, 0.010, Kalip.acik(BETON, -0.03))
 	_yer(k, 3.2, 7.4, 4.0, 5.9, 0.010, Kalip.acik(BETON, -0.05))
+	if _sol > Yerler.SAHA_X:
+		# Shredder hatti: makine tabani, bant alti ve kasa yeri
+		_yer(k, -15.9, -8.2, -11.0, -6.2, 0.012, Kalip.acik(BETON, -0.06))
+		_yer(k, -14.8, -12.4, -6.2, -0.6, 0.011, Kalip.acik(BETON, -0.10))
+		_yer(k, -17.0, -10.2, -0.6, 3.0, 0.010, Kalip.acik(BETON, -0.03))
+		for i in 18:
+			_leke(k, Vector2(zar.randf_range(-17.2, -8.4), zar.randf_range(-12.4, 9.0)), zar.randf_range(0.3, 1.1), 0.004 + i * 0.0001, Kalip.acik(TOPRAK, zar.randf_range(-0.16, 0.10)), zar)
 	for i in 5:
 		_yer(k, -2.5, 2.5, -2.02 + i * 1.3, -1.99 + i * 1.3, 0.014, Kalip.acik(BETON, -0.22))
 	for i in 26:
@@ -87,6 +99,8 @@ static func _zemin() -> Kalip:
 			if absf(p.x) < Yerler.SAHA_X - 0.7:
 				continue
 		if p.z > 9.4 and p.z < 16.2:
+			continue
+		if p.x < 0.0 and p.x > -_sol + 0.4 and p.z > Yerler.SAHA_ARKA and p.z < 9.4:
 			continue
 		if p.x > 8.0 and p.x < 12.0 and p.z > 0.0 and p.z < 10.4:
 			continue
@@ -125,12 +139,12 @@ static func _yapilar() -> Kalip:
 	zar.seed = 5
 	var x := Yerler.SAHA_X
 	# Arka ve sol cit: oluklu sac paneller
-	_sac_cit(k, Vector3(-x, 0, Yerler.SAHA_ARKA), Vector3(x, 0, Yerler.SAHA_ARKA), 2.3, zar)
-	_sac_cit(k, Vector3(-x, 0, Yerler.SAHA_ON), Vector3(-x, 0, Yerler.SAHA_ARKA), 2.3, zar)
+	_sac_cit(k, Vector3(-_sol, 0, Yerler.SAHA_ARKA), Vector3(x, 0, Yerler.SAHA_ARKA), 2.3, zar)
+	_sac_cit(k, Vector3(-_sol, 0, Yerler.SAHA_ON), Vector3(-_sol, 0, Yerler.SAHA_ARKA), 2.3, zar)
 	# Sag ve on cit alcak tutulur ki sahayi kapatmasin
 	_tel_cit(k, Vector3(x, 0, Yerler.SAHA_ARKA), Vector3(x, 0, Yerler.SAHA_ON))
 	_tel_cit(k, Vector3(x, 0, Yerler.SAHA_ON), Vector3(3.5, 0, Yerler.SAHA_ON))
-	_tel_cit(k, Vector3(-3.7, 0, Yerler.SAHA_ON), Vector3(-x, 0, Yerler.SAHA_ON))
+	_tel_cit(k, Vector3(-3.7, 0, Yerler.SAHA_ON), Vector3(-_sol, 0, Yerler.SAHA_ON))
 	for s: float in [-3.6, 3.5]:
 		k.kutu(Vector3(s, 0.75, Yerler.SAHA_ON), Vector3(0.28, 1.5, 0.28), Color(0.85, 0.65, 0.15), 0.04)
 		for i in 3:
@@ -165,6 +179,8 @@ static func _yapilar() -> Kalip:
 	k.kutu(Vector3(5.85, 5.26, -6.4), Vector3(0.55, 0.12, 0.28), Color(0.95, 0.90, 0.70), 0.03)
 	# Agaclar
 	for t: Vector3 in [Vector3(-10.5, 0, -8), Vector3(-11.5, 0, -1.5), Vector3(-10.2, 0, 5.5), Vector3(-7, 0, -16.5), Vector3(-1, 0, -17.5), Vector3(5, 0, -16.2), Vector3(10.5, 0, -12.5), Vector3(11.5, 0, -4), Vector3(14, 0, 5), Vector3(-9, 0, 19), Vector3(-2, 0, 20.5), Vector3(5, 0, 19), Vector3(12, 0, 20), Vector3(16, 0, -9), Vector3(-16, 0, -12), Vector3(2, 0, -22), Vector3(-9, 0, -22), Vector3(12, 0, -20)]:
+		if t.x > -_sol - 1.2 and t.x < 0.0 and t.z > Yerler.SAHA_ARKA - 1.0 and t.z < 10.0:
+			continue
 		_agac(k, t, zar)
 	return k
 

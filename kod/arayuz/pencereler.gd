@@ -10,7 +10,7 @@ signal ilan_secildi(no: int)
 signal yeni_oyun_secildi
 
 const RAF_SAYFASI := 6
-const GRUPLAR: Array[String] = ["sokum", "isleme", "cekici"]
+const GRUPLAR: Array[String] = ["sokum", "isleme", "cekici", "hat", "isci"]
 
 var isletme: Isletme
 ## Alici kamyonu yoldayken yeni satis baslatilamaz.
@@ -45,6 +45,12 @@ var _onay_olayi: Callable
 var _donus_metin: Label
 var _donus_para: Label
 var _donus_alt: Label
+var _yenile_bekliyor := false
+
+
+func _process(_delta: float) -> void:
+	if _yenile_bekliyor and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		yenile()
 
 
 func kur(ara: Arayuz) -> void:
@@ -82,8 +88,13 @@ func kapat() -> void:
 	ac("")
 
 
-## Stok, para veya fiyat degisince acik pencereyi tazeler.
+## Stok, para veya fiyat degisince acik pencereyi tazeler. Parmak ekrandayken bekler: isciler
+## surekli stok degistirirken basilan dugme parmagin altindan silinmesin.
 func yenile() -> void:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_yenile_bekliyor = true
+		return
+	_yenile_bekliyor = false
 	match acik:
 		"satis":
 			_satis_yaz()
@@ -302,7 +313,7 @@ func _yukselt_kur() -> void:
 	var ust := Stil.yatay(16)
 	v.add_child(ust)
 	for g in GRUPLAR:
-		var b := Stil.dugme("", Stil.GRI, "", 33, 108)
+		var b := Stil.dugme("", Stil.GRI, "", 28, 108)
 		Stil.dar_kenar(b, 8)
 		b.pressed.connect(func() -> void:
 			_yuk_grup = g
@@ -320,7 +331,7 @@ func _yukselt_yaz() -> void:
 		for ad: String in Veri.yukseltmeler():
 			n += int(Veri.yukseltmeler()[ad]["grup"] == g and isletme.yukseltilebilir_mi(ad))
 		var b: Button = _yuk_sekmeler[g]
-		b.text = tr("GRUP_" + g.to_upper()) + ("  (%d)" % n if n > 0 else "")
+		b.text = tr("GRUP_" + g.to_upper()) + (" (%d)" % n if n > 0 else "")
 		b.modulate = Color.WHITE if g == _yuk_grup else Color(1, 1, 1, 0.5)
 	_bosalt(_yuk_liste)
 	for ad: String in Veri.yukseltmeler():
@@ -349,7 +360,14 @@ func _yukselt_karti(ad: String) -> void:
 		n.add_theme_stylebox_override("panel", Stil.kutu(Stil.SARI if i <= s else Color(1, 1, 1, 0.18), 6, 0, 0))
 		noktalar.add_child(n)
 	o.add_child(Stil.yazi(tr(liste[mini(s + 1, liste.size() - 1)]["ad"]), 34, Stil.YESIL.lightened(0.3)))
+	if y.has("aciklama"):
+		var a := Stil.yazi(tr(y["aciklama"]), 30, Stil.YAZI, false)
+		a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		o.add_child(a)
 	for g: Array in y["goster"]:
+		# Degeri henuz degismeyen etki yer kaplamasin
+		if y.has("aciklama") and not son and liste[s][g[0]] == liste[s + 1][g[0]]:
+			continue
 		var e := Stil.yatay(10)
 		o.add_child(e)
 		e.add_child(Stil.yazi(tr(g[1]), 32, Stil.YAZI_SOLUK, false))
@@ -370,6 +388,9 @@ func _yukselt_karti(ad: String) -> void:
 	var b := Stil.dugme(Stil.para(isletme.yukseltme_bedeli(ad)), Stil.SARI, "", 38, 108)
 	b.custom_minimum_size.x = 262
 	b.disabled = not isletme.yukseltilebilir_mi(ad)
+	if isletme.eksik_gerek(ad) != "":
+		b.text = tr("GEREK_" + isletme.eksik_gerek(ad).to_upper())
+		b.add_theme_font_size_override("font_size", 30)
 	if ad.begins_with("cekici") and _cekici_disarida():
 		b.text = tr("YUKSELT_YOLDA")
 		b.add_theme_font_size_override("font_size", 32)
@@ -382,6 +403,12 @@ func _etki_yazisi(deger: float, tip: String) -> String:
 	match tip:
 		"kat":
 			return "x" + Stil.ondalik(deger, 2)
+		"calisma":
+			return Stil.oran(deger) if deger > 0.0 else tr("ETKI_YOK")
+		"oran":
+			return Stil.oran(deger)
+		"sure":
+			return Stil.ondalik(deger, 1) + " sn"
 		"yuzde":
 			return Stil.yuzde(deger - 1.0)
 		"kg":
@@ -522,6 +549,7 @@ func _ayar_yaz() -> void:
 		tr("AYAR_PARCA") % Stil.sayi(i["parca"]),
 		tr("AYAR_SATIS") % Stil.para(i["satis"]),
 		tr("AYAR_SEFER") % Stil.sayi(i["sefer"]),
+		tr("AYAR_PARCALANAN") % Stil.sayi(i["parcalanan"]),
 		tr("AYAR_RESTORE") % Stil.sayi(i["restore"]),
 	])
 
@@ -587,5 +615,5 @@ func donus(gecen_sn: float, gelir: int) -> void:
 	_donus_metin.text = tr("DONUS_SAAT") % [Stil.sayi(dakika / 60), dakika % 60] if dakika >= 60 else tr("DONUS_DAKIKA") % dakika
 	_donus_para.text = "+" + Stil.para(gelir)
 	var en_fazla := int(Veri.ekonomi()["kapali_gelir"]["en_fazla_saat"])
-	_donus_alt.text = tr("DONUS_DOLU") % en_fazla if gecen_sn > en_fazla * 3600.0 else tr("DONUS_KAYNAK")
+	_donus_alt.text = tr("DONUS_DOLU") % en_fazla if gecen_sn > en_fazla * 3600.0 else tr("DONUS_KAYNAK_ISCI" if isletme.kapali_saatlik() > isletme.etki("toplama", "tl_saat") else "DONUS_KAYNAK")
 	ac("donus")

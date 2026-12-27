@@ -8,12 +8,23 @@ var lift: Lift
 var forklift: Forklift
 var usta: Usta
 var kendi: KendiCekici
+var hat: Hat
+## Isciler; ise alinana kadar null
+var sokumcu: Usta
+var presci: Usta
+var satisci: Usta
+var _saha: Node3D
+var _genis := false
 var _sabit: Dictionary = {}
 ## metal -> {kok, kasa, yigin, olcu}
 var _kasalar: Dictionary = {}
 
 
 func _ready() -> void:
+	_saha = SahaModeli.kur()
+	add_child(_saha)
+	hat = Hat.new()
+	add_child(hat)
 	pres = Pres.new()
 	pres.position = Yerler.PRES
 	add_child(pres)
@@ -59,6 +70,23 @@ func kur(ad: String, seviye: int) -> void:
 	match ad:
 		"cekici", "cekici_motor", "cekici_vinc":
 			kendi.seviye_ver(ad, seviye)
+		"shredder":
+			hat.seviye_ver(ad, seviye)
+			_arsayi_buyut(seviye > 0)
+		"ayirici", "kepce":
+			hat.seviye_ver(ad, seviye)
+		"isci_sokum":
+			sokumcu = _isci(sokumcu, seviye, Yerler.SOKUMCU_PARK, Vector3(0, 0, 6), Color(0.86, 0.42, 0.14), Color(0.95, 0.95, 0.92))
+		"isci_pres":
+			presci = _isci(presci, seviye, Yerler.PRESCI, Yerler.PRES, Color(0.24, 0.46, 0.34), Color(0.90, 0.26, 0.18))
+		"isci_satis":
+			var yeni := satisci == null
+			satisci = _isci(satisci, seviye, Yerler.SATISCI, Vector3(0, 0, 12), Color(0.42, 0.28, 0.50), Color(0.26, 0.60, 0.86))
+			if yeni and satisci != null:
+				var masa := HatModeli.satis_masasi().dugum()
+				masa.position = Yerler.SATISCI + Vector3(-0.35, 0, 0.62)
+				masa.rotation.y = -0.45
+				add_child(masa)
 		"pres":
 			pres.seviye_ver(seviye)
 		"raf":
@@ -77,6 +105,34 @@ func kur(ad: String, seviye: int) -> void:
 			_sabit[ad].mesh = EkipmanModeli.sivi_unitesi(seviye).mesh() if seviye > 0 else null
 		"toplama":
 			_sabit[ad].mesh = EkipmanModeli.toplama(seviye).mesh()
+
+
+func _isci(eski: Usta, seviye: int, yer: Vector3, bak: Vector3, tulum: Color, baret: Color) -> Usta:
+	if seviye == 0:
+		return null
+	if eski == null:
+		eski = Usta.new()
+		eski.tulum = tulum
+		eski.baret = baret
+		eski.position = yer
+		add_child(eski)
+		eski.git(yer, bak)
+	eski.alet_ver(seviye)
+	return eski
+
+
+## Shredder ile arsa sola buyur, metal kasalari hattin ucuna tasinir.
+func _arsayi_buyut(genis: bool) -> void:
+	if genis == _genis:
+		return
+	_genis = genis
+	_saha.queue_free()
+	_saha = SahaModeli.kur(genis)
+	add_child(_saha)
+	var i := 0
+	for metal: String in _kasalar:
+		_kasalar[metal]["kok"].position = (Yerler.HAT_KASALAR if genis else Yerler.KASALAR)[i]
+		i += 1
 
 
 func _kasalari_kur(seviye: int) -> void:
@@ -125,7 +181,21 @@ func bakis(ad: String) -> Dictionary:
 			return {"hedef": Yerler.RAF + Vector3(0, 1.8, 2.2), "uzaklik": 34.0, "yaw": 42.0}
 		"forklift":
 			return {"hedef": Yerler.FORKLIFT_PARK + Vector3(-0.6, 0.6, -1.4), "uzaklik": 20.0, "yaw": 35.0}
+		"shredder":
+			return {"hedef": Yerler.SHREDDER + Vector3(1.0, 1.6, 2.6), "uzaklik": 37.0, "yaw": 30.0}
+		"kepce":
+			return {"hedef": Yerler.KEPCE + Vector3(0, 3.0, 0), "uzaklik": 31.0, "yaw": 30.0}
+		"ayirici":
+			return {"hedef": Yerler.AYIRICI + Vector3(0, 1.4, 0), "uzaklik": 24.0, "yaw": 30.0}
+		"isci_sokum":
+			return {"hedef": Yerler.SOKUM + Vector3(-0.6, 0.8, 0.8), "uzaklik": 19.0, "yaw": 20.0}
+		"isci_pres":
+			return {"hedef": Yerler.PRESCI + Vector3(-0.4, 0.9, 0), "uzaklik": 16.0, "yaw": 35.0}
+		"isci_satis":
+			return {"hedef": Yerler.SATISCI + Vector3(0, 0.9, 0), "uzaklik": 16.0, "yaw": 15.0}
 		"kasa":
+			if _genis:
+				return {"hedef": Yerler.HAT_KASALAR[1] + Vector3(0, 0.8, -0.8), "uzaklik": 21.0, "yaw": 24.0}
 			return {"hedef": Yerler.KASALAR[1] + Vector3(0, 0.6, 0), "uzaklik": 17.0, "yaw": 22.0}
 	if ad.begins_with("cekici"):
 		return {"hedef": Yerler.CEKICI_PARK + Vector3(0, 1.1, 3.6), "uzaklik": 27.0, "yaw": 38.0}
@@ -134,6 +204,14 @@ func bakis(ad: String) -> Dictionary:
 
 func _dugumler(ad: String) -> Array[Node3D]:
 	match ad:
+		"shredder", "ayirici", "kepce":
+			return hat.parcalar(ad)
+		"isci_sokum", "isci_pres", "isci_satis":
+			var u: Usta = {"isci_sokum": sokumcu, "isci_pres": presci, "isci_satis": satisci}[ad]
+			var l: Array[Node3D] = []
+			if u != null:
+				l.append(u)
+			return l
 		"pres":
 			return [pres]
 		"raf":
@@ -154,8 +232,10 @@ func _dugumler(ad: String) -> Array[Node3D]:
 
 ## Yeni ekipman yukaridan iner, yere vurur, toz kalkar.
 func gosterisle_kur(ad: String, seviye: int) -> void:
+	var ilk := seviye == 1 and ad in ["lift", "sivi", "forklift", "shredder", "isci_sokum", "isci_pres", "isci_satis"]
+	if ilk and ad.begins_with("isci"):
+		kur(ad, seviye)
 	var liste := _dugumler(ad)
-	var ilk := seviye == 1 and ad in ["lift", "sivi", "forklift"]
 	if not ilk:
 		var t := create_tween().set_parallel()
 		for d in liste:

@@ -58,6 +58,11 @@ static func kg(x: float) -> String:
 	return TranslationServer.translate("KG_BIRIMI") % ondalik(x, 1 if x < 100.0 else 0)
 
 
+## 0.76 -> %76
+static func oran(deger: float) -> String:
+	return "%" + str(roundi(deger * 100.0))
+
+
 static func sure(sn: float) -> String:
 	var n := ceili(sn)
 	return TranslationServer.translate("SURE_SN") % n if n < 60 else TranslationServer.translate("SURE_DK") % [n / 60, n % 60]

@@ -19,6 +19,8 @@ func _initialize() -> void:
 	_gormeden_alma()
 	_klasik_restore()
 	_arac_dengesi()
+	_isciler()
+	_shredder_hatti()
 	_kapali_gelir()
 	_kayit()
 	_sokmek_daha_kazancli()
@@ -76,6 +78,8 @@ func _veri_tutarli() -> void:
 		var y: Dictionary = Veri.yukseltmeler()[ad]
 		var adlar: Array = [y["ad"]]
 		var onceki := -1
+		if y.has("aciklama"):
+			adlar.append(y["aciklama"])
 		for g: Array in y["goster"]:
 			adlar.append(g[1])
 		for s: Dictionary in y["seviyeler"]:
@@ -389,6 +393,85 @@ func _klasik_restore() -> void:
 	denetle(not i.arac.restore_edilebilir_mi(), "taksi restore edilmez")
 
 
+func _isciler() -> void:
+	var i := Isletme.new(4)
+	i.para = 100000000
+	i.satin_al(i.yeni_arac("binek"), 100)
+	denetle(i.isci_isi() == "" and not i.presci_gondersin_mi() and i.satilacaklar().is_empty(), "isci yokken kimse kendiliginden calismaz")
+	i.yukselt("isci_sokum")
+	denetle(i.arac.sivilar.has(i.isci_isi()) and i.isci_isi("yakit") != "yakit", "sokumcu once sivilari bosaltir, oyuncunun isine karismaz")
+	var n := 0
+	var pay_dogru := true
+	while i.isci_isi() != "" and n < 100:
+		n += 1
+		var ne := i.isci_isi()
+		var deger := i.arac.parca_degeri(ne) if i.arac.parcalar.has(ne) else 0
+		var oldu := i.isci_calis(ne, 1000.0)
+		pay_dogru = pay_dogru and oldu and (deger == 0 or i.raf[-1]["deger"] == int(snappedf(deger * 0.85, 10)))
+	denetle(pay_dogru and i.arac.kalan_parca_sayisi() == 0 and i.arac.dolu_sivilar().is_empty(), "sokumcu araci bastan sona soker, payi kesilir")
+	denetle(not i.presci_gondersin_mi() and i.yukselt("isci_pres") and i.presci_gondersin_mi(), "presci bosalan araci gonderir")
+	i.presle()
+	i.satin_al(i.yeni_arac("klasik"), 100)
+	denetle(i.isci_isi() == "" and not i.presci_gondersin_mi(), "isciler klasik araca el surmez")
+	i.yukselt("isci_satis")
+	denetle(i.satilacaklar().is_empty(), "yer varken satisci beklemede")
+	while i.rafta_yer_var():
+		i.raf.append(i.raf[0].duplicate())
+	i.metaller["bakir"] = i.kasa_kapasitesi("bakir")
+	denetle(i.satilacaklar() == (["parca", "bakir"] as Array[String]), "satisci yalniz dolan stoklari satar")
+	var once := i.kalem_degeri("parca")
+	i.yukselt("isci_satis")
+	denetle(i.kalem_degeri("parca") > once, "usta satisci parcayi daha pahali satar")
+	denetle(i.kapali_gelir(3600.0) > 500 + 2500, "isciler kapaliyken de kazandirir")
+
+
+func _shredder_hatti() -> void:
+	var i := Isletme.new(4)
+	i.para = 100000000
+	denetle(not i.yukselt("ayirici") and not i.yukselt("kepce") and i.eksik_gerek("kepce") == "shredder", "shredder olmadan hattin digerleri alinamaz")
+	var b := {"kg": 800.0, "carpan": 1.0, "renk": "ffffff", "tohum": 1}
+	i.balyalar.append(b.duplicate())
+	i.zaman_ilerlet(500.0)
+	denetle(i.balyalar.size() == 1 and i.hat_durumu() == "", "hat yokken balya yerinde durur")
+	i.yukselt("shredder")
+	for n in 3:
+		i.yukselt("kasa")
+	i.hat_beklet = true
+	i.zaman_ilerlet(5.0)
+	denetle(i.balyalar.size() == 1, "balya yerine oturmadan kepce almaz")
+	i.hat_beklet = false
+	i.zaman_ilerlet(7.0)
+	denetle(i.hat_durumu() == "besleme" and i.balyalar.is_empty() and is_equal_approx(i.hat["besleme"], 0.5), "kepce balyayi tasiyor")
+	i.zaman_ilerlet(7.0 + 25.0)
+	denetle(i.hat_durumu() == "parcalama" and is_equal_approx(i.hat["kalan"], 400.0) and is_equal_approx(i.metaller["demir"], 400.0 * 0.80 * 0.76), "yarisi parcalandi, metaller ayrildi")
+	var j := Isletme.new(9)
+	j.yukle(JSON.parse_string(JSON.stringify(i.sozluge())))
+	denetle(j.hat_durumu() == "parcalama" and is_equal_approx(j.hat["kalan"], 400.0), "hat kayittan kaldigi yerden acildi")
+	i.zaman_ilerlet(1000.0)
+	denetle(i.hat_durumu() == "bekliyor" and i.istatistik["parcalanan"] == 1 and is_equal_approx(i.metaller["bakir"], 800.0 * 0.015 * 0.76), "balya bitti")
+	# Kasa dolunca durur, bosalinca surer
+	i.metaller["bakir"] = i.kasa_kapasitesi("bakir") - 1.0
+	i.balyalar.append(b.duplicate())
+	i.balyalar.append(b.duplicate())
+	i.zaman_ilerlet(3600.0)
+	denetle(i.hat_durumu() == "dolu:bakir" and i.balyalar.size() == 1 and i.metaller["bakir"] <= i.kasa_kapasitesi("bakir"), "kasa dolunca hat bekler")
+	i.sat(["bakir"] as Array[String])
+	i.hat["acik"] = false
+	i.zaman_ilerlet(3600.0)
+	denetle(i.hat_durumu() == "kapali" and i.balyalar.size() == 1, "durdurulan hat elindekini bitirir, yenisini almaz")
+	print("  balyanin kilosu hatta %.1f TL, satilsa %.1f TL" % [i.hat_kg_degeri(), 12.0 * i.etki("pres", "balya_carpani")])
+	var az := 0.0
+	for m: String in Veri.ekonomi()["govde_bilesimi"]:
+		az += float(Veri.ekonomi()["govde_bilesimi"][m]) * float(Piyasa.metaller()[m]["tl_kg"])
+	denetle(az * 0.76 > 12.0 * 1.2 and az > 12.0 * 1.2 * 1.35, "parcalamak balyayi satmaktan karli")
+	var eski := i.sozluge()
+	eski.erase("hat")
+	for ad in ["shredder", "ayirici", "kepce", "isci_sokum", "isci_pres", "isci_satis"]:
+		eski["seviyeler"].erase(ad)
+	j.yukle(JSON.parse_string(JSON.stringify(eski)))
+	denetle(not j.hat_var() and j.hat["balya"].is_empty() and j.seviyeler["isci_pres"] == 0, "0.3.0 kaydi acilir")
+
+
 func _kapali_gelir() -> void:
 	var i := Isletme.new(1)
 	denetle(i.kapali_gelir(200) == 0 and i.kapali_gelir(-5000) == 0, "kisa ara ve geri alinan saat gelir vermez")
@@ -537,10 +620,12 @@ func _ilerleme_hizi() -> void:
 				i.restore_ilerlet(1000.0)
 				sure += 30.0
 			else:
-				sure += _isle(i, true)
+				# Sokumcu oyuncuyla ayni anda calisir
+				sure += _isle(i, true) / (1.0 + i.etki("isci_sokum", "hiz"))
 			for no in i.ayirmasi_karli():
 				i.hurdaya_ayir(no)
-			i.sat(Isletme.KALEMLER)
+			# Hat varsa balyalar satilmaz, parcalanir
+			i.sat(Isletme.KALEMLER.filter(func(k: String) -> bool: return k != "balya" or not i.hat_var() or not i.balyaya_yer_var()))
 			sure += 8.0
 			i.piyasa.ilerlet(sure - once)
 			i.zaman_ilerlet(sure - once)
@@ -548,7 +633,7 @@ func _ilerleme_hizi() -> void:
 				var secilen := ""
 				for ad: String in i.seviyeler:
 					# Bir sonraki araci alacak para kalsin
-					if i.yukseltme_bedeli(ad) >= 0 and i.para - i.yukseltme_bedeli(ad) >= 11500 and (secilen == "" or i.yukseltme_bedeli(ad) < i.yukseltme_bedeli(secilen)):
+					if i.yukseltme_bedeli(ad) >= 0 and i.eksik_gerek(ad) == "" and i.para - i.yukseltme_bedeli(ad) >= 11500 and (secilen == "" or i.yukseltme_bedeli(ad) < i.yukseltme_bedeli(secilen)):
 						secilen = ad
 				if secilen == "" or not i.yukselt(secilen):
 					break
@@ -570,7 +655,7 @@ func _ilerleme_hizi() -> void:
 			print("  ornek oyuncu (dakika):%s  arac=%d" % [satir, i.istatistik["arac"]])
 	print("  ilk yukseltme %.1f dk, hepsi %.0f dk aktif oyun, araclar %s" % [ilk, son, turler])
 	denetle(ilk < 5.0, "ilk yukseltme ilk oturumda alinabiliyor")
-	denetle(son > 90.0 and son < 260.0, "butun yukseltmeler 1,5-4,5 saat aktif oyuna yayiliyor")
+	denetle(son > 180.0 and son < 600.0, "butun yukseltmeler 3-10 saat aktif oyuna yayiliyor")
 
 
 func _kalite_ayari() -> void:

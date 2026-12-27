@@ -21,6 +21,7 @@
 		"en_yuksek": 1.0,
 		"eksik_olma_ihtimali": 0.06
 	},
+	"govde_bilesimi": { "demir": 0.80, "aluminyum": 0.07, "bakir": 0.015 },
 	"cevre_cezasi_sivi_basina": 2000,
 	"pazarlik": {
 		"teklif_oranlari": [0.9, 0.8, 0.7],

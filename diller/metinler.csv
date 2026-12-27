@@ -147,7 +147,7 @@ RAF_SATIS,Parça satışı
 RAF_METAL_YOK,Metali yok
 RAF_KARLI_YOK,Parça satmak daha kârlı
 GRUP_SOKUM,SÖKÜM
-GRUP_ISLEME,PRES VE DEPO
+GRUP_ISLEME,PRES
 YUKSELT_SON,En üst seviye
 ETKI_VAR,Var
 ETKI_YOK,Yok
@@ -293,3 +293,62 @@ SURE_SN,%d sn
 SURE_DK,%d dk %02d sn
 AYAR_SEFER,Çekici seferi: %s
 AYAR_RESTORE,Restore edilen klasik: %s
+YUK_SHREDDER,Shredder
+SHREDDER_0,Hat kurulu değil
+SHREDDER_1,Küçük shredder
+SHREDDER_2,Çift motorlu shredder
+SHREDDER_3,Dev shredder
+YUK_AYIRICI,Metal ayırıcı
+AYIRICI_1,Basit eleme bandı
+AYIRICI_2,Mıknatıslı ayırıcı
+AYIRICI_3,Çift tamburlu ayırıcı
+YUK_KEPCE,Besleme vinci
+KEPCE_1,Ahtapot kepçe
+KEPCE_2,Mıknatıslı vinç
+KEPCE_3,Dev mıknatıs
+YUK_ISCI_SOKUM,Sökümcü
+ISCI_YOK,İşe alınmadı
+ISCI_SOKUM_1,Çırak
+ISCI_SOKUM_2,Kalfa
+ISCI_SOKUM_3,Usta sökümcü
+YUK_ISCI_PRES,Presçi
+ISCI_PRES_1,Operatör
+ISCI_PRES_2,Usta operatör
+YUK_ISCI_SATIS,Satışçı
+ISCI_SATIS_1,Tezgahtar
+ISCI_SATIS_2,Usta satışçı
+KASA_4,Dev konteynerler
+ETKI_SHREDDER,Saniyede
+ETKI_VERIM,Verim
+ETKI_BESLEME,Balya taşıma
+ETKI_ISCI_HIZ,Çalışma hızı
+ETKI_ISCI_PAY,Parçadan payı
+ETKI_KAPALI,Kapalıyken saatte
+GRUP_HAT,HAT
+GRUP_ISCI,İŞÇİ
+GEREK_SHREDDER,Önce shredder
+HAT_BASLIK,Shredder hattı
+HAT_KAPALI,Durduruldu
+HAT_BEKLIYOR,Balya bekliyor
+HAT_BESLEME,Vinç balyayı taşıyor
+HAT_PARCALAMA,Parçalanıyor: %s kaldı
+HAT_DOLU,%s kasası dolu: satış yap
+HAT_KAZANC,Balyanın kilosu %s TL yerine %s TL eder
+HAT_DURDUR,DURDUR
+HAT_CALISTIR,ÇALIŞTIR
+HAT_KISA_DOLU,Kasa dolu
+HAT_KISA_BEKLIYOR,Hat boşta
+HAT_KISA_KAPALI,Hat kapalı
+HAT_KISA_CALISIYOR,%d kg
+BILDIRIM_ISCI_RAF,Raf dolu: sökümcü bekliyor
+BILDIRIM_SATISCI,Satışçı kamyon çağırdı
+AYAR_PARCALANAN,Parçalanan balya: %s
+DONUS_KAYNAK_ISCI,Sen yokken toplama noktası ve işçilerin çalıştı.
+YUK_SHREDDER_NE,"Balyaları parçalar, metali ayrı satarsın"
+YUK_AYIRICI_NE,Parçalanan metalden daha az kayıp verir
+YUK_KEPCE_NE,İstifteki balyayı shreddera taşır
+YUK_ISCI_SOKUM_NE,"Sıvıları boşaltır, parçaları kendisi söker"
+YUK_ISCI_PRES_NE,Boşalan aracı prese gönderip basar
+YUK_ISCI_SATIS_NE,Dolan rafı ve kasaları kendisi satar
+BILDIRIM_ISE_ALINDI,İşe alındı: %s
+IPUCU_PRESCI,Presçi basıyor. Basılı tutarsan hızlanır

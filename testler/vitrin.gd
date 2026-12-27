@@ -8,7 +8,7 @@ func _ready() -> void:
 	var gorunum := arg[1] if arg.size() > 1 else "genel"
 	Ortam.kur(self)
 	var t0 := Time.get_ticks_msec()
-	add_child(SahaModeli.kur())
+	SahaModeli.kur().free()
 	print("saha ms ", Time.get_ticks_msec() - t0)
 	_koy(MakineModeli.vagonet(), Yerler.SOKUM)
 	var seviye := int(arg[2]) if arg.size() > 2 else 0

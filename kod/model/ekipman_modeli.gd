@@ -236,7 +236,7 @@ static func forklift_catal() -> Kalip:
 
 # --- Metal kasalari -------------------------------------------------------------------------
 
-const KASA_OLCU: Array[Vector3] = [Vector3(0.95, 0.50, 0.85), Vector3(1.15, 0.80, 1.10), Vector3(1.30, 1.25, 1.35)]
+const KASA_OLCU: Array[Vector3] = [Vector3(0.95, 0.50, 0.85), Vector3(1.15, 0.80, 1.10), Vector3(1.30, 1.25, 1.35), Vector3(1.34, 1.95, 1.50)]
 
 
 static func metal_kasasi(seviye: int, renk: Color) -> Kalip:
@@ -253,7 +253,7 @@ static func metal_kasasi(seviye: int, renk: Color) -> Kalip:
 		k.kutu(Vector3(0, 0.05, 0), Vector3(o.x, 0.05, o.z), SahaModeli.AHSAP)
 		k.kutu(Vector3(0, 0.27, h.z + 0.03), Vector3(o.x * 0.72, 0.22, 0.02), renk)
 		return k
-	var govde := Color(0.30, 0.45, 0.38) if seviye == 1 else Color(0.22, 0.34, 0.52)
+	var govde := Color(0.30, 0.45, 0.38) if seviye == 1 else (Color(0.22, 0.34, 0.52) if seviye == 2 else Color(0.80, 0.46, 0.14))
 	for s: float in [-1.0, 1.0]:
 		k.kutu(Vector3(0, h.y + 0.05, s * h.z), Vector3(o.x, o.y, 0.06), govde)
 		k.kutu(Vector3(s * h.x, h.y + 0.05, 0), Vector3(0.06, o.y, o.z), govde)
@@ -266,7 +266,7 @@ static func metal_kasasi(seviye: int, renk: Color) -> Kalip:
 			k.kutu(Vector3(s * (h.x + 0.05), h.y + 0.05, lerpf(-h.z, h.z, (i + 0.5) / (3.0 + seviye))), Vector3(0.06, o.y - 0.05, 0.07), Kalip.acik(govde, -0.15))
 	k.kutu(Vector3(0, 0.05, 0), Vector3(o.x, 0.06, o.z), Kalip.acik(govde, -0.2))
 	k.kutu(Vector3(0, h.y + 0.12, h.z + 0.06), Vector3(o.x * 0.70, minf(0.42, o.y * 0.5), 0.03), renk)
-	if seviye == 2:
+	if seviye >= 2:
 		for s: float in [-1.0, 1.0]:
 			k.kutu(Vector3(s * 0.4, 0.02, 0), Vector3(0.12, 0.10, o.z + 0.1), SIYAH)
 	return k

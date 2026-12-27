@@ -7,6 +7,8 @@ const YARI_EN := 1.75
 const YARI_BOY := 3.05
 
 var calisiyor := false
+var tulum := Color(0.20, 0.36, 0.60)
+var baret := Color(0.98, 0.76, 0.18)
 var _e: Dictionary
 var _yol: Array[Vector3] = []
 var _bak := Vector3.ZERO
@@ -14,7 +16,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	_e = UstaModeli.kur()
+	_e = UstaModeli.kur(tulum, baret)
 	add_child(_e["kok"])
 
 

@@ -51,6 +51,11 @@ var _geri_zamani := -10000
 var _kuruluyor := false
 var _ucan_hurda := 0
 var _hortum: MeshInstance3D
+## Sokumcunun elindeki is (sivi ya da parca kimligi)
+var _isci_isi := ""
+var _raf_uyarildi := false
+var _presci_sayaci := 0.0
+var _saniye := 0.0
 var _raf_malzemeleri: Dictionary = {}
 
 var _kayit: Kayit
@@ -82,6 +87,7 @@ func _ready() -> void:
 	arayuz.pencereler.isletme = isletme
 	_bagla()
 	_cekiciyi_diz()
+	kamera.sol_sinir = -14.0 if isletme.hat_var() else -5.0
 	arayuz.para_goster(isletme.para, true)
 	arayuz.stok_goster(isletme)
 	if isletme.arac != null:
@@ -108,7 +114,6 @@ static func _arg(ad: String, yoksa: String) -> String:
 
 
 func _saha_kur() -> void:
-	add_child(SahaModeli.kur())
 	_ekipman = Ekipman.new()
 	add_child(_ekipman)
 	_pres = _ekipman.pres
@@ -166,6 +171,10 @@ func _stogu_diz() -> void:
 		b.position = Yerler.balya_yeri(i)
 		_balyalar.append(b)
 	_ekipman.kasalari_doldur(isletme)
+	if not isletme.hat["balya"].is_empty():
+		var b := _balya_yap(isletme.hat["balya"])
+		add_child(b)
+		_ekipman.hat.balya_al(b, Yerler.balya_yeri(isletme.balyalar.size()))
 
 
 func _raf_parcasi(p: Dictionary) -> Node3D:
@@ -206,6 +215,18 @@ func _bagla() -> void:
 	isletme.piyasa.degisti.connect(func() -> void: arayuz.pencereler.yenile())
 	isletme.piyasa.haber.connect(func(metal: String, yukari: bool) -> void:
 		arayuz.bildir(tr("HABER_YUKARI" if yukari else "HABER_ASAGI") % tr(Piyasa.metaller()[metal]["ad"]), Stil.YESIL if yukari else Stil.SARI, 3.0))
+	isletme.hat_aldi.connect(func() -> void:
+		var b: Node3D = _balyalar.pop_back()
+		_ekipman.hat.balya_al(b, Yerler.balya_yeri(_balyalar.size())))
+	isletme.hat_bitirdi.connect(func() -> void:
+		_kirli = true
+		_ekipman.kasalari_doldur(isletme))
+	arayuz.hat_istendi.connect(_hatta_bak)
+	arayuz.hat_geri.connect(_hattan_don)
+	arayuz.hat_cevir.connect(func() -> void:
+		isletme.hat["acik"] = not isletme.hat["acik"]
+		_kirli = true
+		arayuz.hat_goster(isletme))
 	isletme.ilanlar.degisti.connect(func() -> void:
 		_kirli = true
 		arayuz.pencereler.yenile())
@@ -250,6 +271,8 @@ func _notification(ne: int) -> void:
 			arayuz.pencereleri_kapat()
 		elif _yakin:
 			_uzaklas()
+		elif arayuz.acik_panel() == "hat":
+			_hattan_don()
 		elif Time.get_ticks_msec() - _geri_zamani < 2500:
 			_kaydet()
 			get_tree().quit()
@@ -655,6 +678,8 @@ func _birakildi(yer: Vector2, kisa: bool) -> void:
 # --- Sokum -----------------------------------------------------------------------------
 
 func _tut(kimlik: String, sivi: bool) -> void:
+	if _isci_isi == kimlik:
+		_isci_birak()
 	_tutulan = kimlik
 	_tutulan_sivi = sivi
 	arayuz.isaretler.tutulan = kimlik
@@ -702,7 +727,14 @@ func _birak() -> void:
 
 func _process(delta: float) -> void:
 	isletme.piyasa.ilerlet(delta)
+	isletme.hat_beklet = durum == Durum.BALYA or _forklift.mesgul
 	isletme.zaman_ilerlet(delta)
+	_ekipman.hat.guncelle(isletme, delta)
+	_isci_yurut(delta)
+	_saniye += delta
+	if _saniye > 1.0:
+		_saniye = 0.0
+		_her_saniye()
 	arayuz.sefer_goster(isletme.ilanlar)
 	arayuz.pencereler.cekici_durumu(_kendi.mesgul)
 	_kayit_sayaci += delta
@@ -733,9 +765,15 @@ func _sokum_ilerlet(delta: float) -> void:
 	arayuz.sokum_goster(isletme.arac, kimlik, false)
 	if not bitti:
 		return
-	var yer := _arac.isaret_yeri(kimlik)
-	var deger := isletme.arac.parca_degeri(kimlik)
 	_civatalari_topla()
+	_parca_cikti(kimlik)
+	_birak()
+
+
+## Sokulen parca rafa ucar; oyuncu da isci de sokse ayni.
+func _parca_cikti(kimlik: String) -> void:
+	var yer := _arac.isaret_yeri(kimlik)
+	var deger: int = isletme.raf[-1]["deger"]
 	var parca := _arac.parca_al(kimlik, self)
 	_raf.yerlestir(parca, _arac.disari(kimlik), isletme.raf[-1]["no"])
 	Efekt.toz(self, yer, 0.3, 10)
@@ -743,9 +781,9 @@ func _sokum_ilerlet(delta: float) -> void:
 	arayuz.ucan_yazi("+" + Stil.para(deger), kamera.unproject_position(yer), Stil.SARI)
 	if _vincli_mi(kimlik):
 		_vinci_getir(false)
-		kamera.sars(0.25)
+		if _yakin:
+			kamera.sars(0.25)
 	arayuz.sivilari_goster(isletme.arac)
-	_birak()
 
 
 func _sivi_ilerlet(delta: float) -> void:
@@ -774,6 +812,11 @@ func _sivi_ilerlet(delta: float) -> void:
 	arayuz.sokum_goster(isletme.arac, ad, true)
 	if not bitti:
 		return
+	_sivi_bosaldi(kalan, once, agiz, renk)
+	_birak()
+
+
+func _sivi_bosaldi(kalan: Array[String], once: float, agiz: Vector3, renk: Color) -> void:
 	arayuz.ucan_yazi("+%s L" % Stil.ondalik(isletme.sivi_litresi() - once), kamera.unproject_position(agiz), renk.lightened(0.35))
 	for s in kalan:
 		if not isletme.arac.sivilar[s]["bosaldi"]:
@@ -784,7 +827,112 @@ func _sivi_ilerlet(delta: float) -> void:
 		t.tween_property(v, "scale", Vector3(1.12, 0.88, 1.12), 0.1)
 		t.tween_property(v, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 	arayuz.sivilari_goster(isletme.arac)
+
+
+# --- Isciler ve hat ------------------------------------------------------------------------
+
+## Sokumcu oyuncuyla ayni anda, baska bir parcada calisir.
+func _isci_yurut(delta: float) -> void:
+	var w := _ekipman.sokumcu
+	if w == null:
+		return
+	if durum != Durum.SOKUM or _kuruluyor:
+		_isci_birak()
+		return
+	var a := isletme.arac
+	var parca := a.parcalar.has(_isci_isi)
+	if _isci_isi != "" and (_isci_isi == _tutulan or (not a.sokulebilir_mi(_isci_isi) or not isletme.rafta_yer_var() if parca else not _isci_isi in a.dolu_sivilar())):
+		_isci_birak()
+	if _isci_isi == "":
+		_isci_isi = isletme.isci_isi(_tutulan)
+		if _isci_isi == "":
+			if not isletme.rafta_yer_var() and a.kalan_parca_sayisi() > 0 and isletme.seviyeler["isci_satis"] == 0 and not _raf_uyarildi:
+				_raf_uyarildi = true
+				arayuz.bildir(tr("BILDIRIM_ISCI_RAF"), Stil.SARI, 2.6)
+			return
+		_raf_uyarildi = false
+		parca = a.parcalar.has(_isci_isi)
+		w.git(_arac.usta_yeri(_isci_isi), _arac.isaret_yeri(_isci_isi) if parca else _arac.sivi_isareti(_isci_isi))
+		if parca and _vincli_mi(_isci_isi):
+			_vinci_getir(true)
+	if not w.vardi_mi():
+		return
+	w.calisiyor = true
+	var ne := _isci_isi
+	var kalan := a.dolu_sivilar()
+	var once := isletme.sivi_litresi()
+	var bitti := isletme.isci_calis(ne, delta)
+	if parca:
+		_arac.ilerleme_goster(ne, a.parcalar[ne]["ilerleme"], true)
+	if bitti:
+		_isci_isi = ""
+		w.calisiyor = false
+		if parca:
+			_parca_cikti(ne)
+		else:
+			_sivi_bosaldi(kalan, once, _arac.sivi_yeri(ne), Color.html(Veri.sivilar()[ne]["renk"]))
+		if _tutulan != "" and _tutulan_sivi and not _tutulan in a.dolu_sivilar():
+			_birak()
+		elif _yakin and _tutulan == "":
+			arayuz.sokum_goster(a, "", false)
+			_ipucu_guncelle()
+
+
+func _isci_birak() -> void:
+	var w := _ekipman.sokumcu
+	if w == null or (_isci_isi == "" and not w.calisiyor):
+		return
+	w.calisiyor = false
+	if _isci_isi != "" and is_instance_valid(_arac) and isletme.arac != null and isletme.arac.parcalar.has(_isci_isi):
+		if _vincli_mi(_isci_isi):
+			_vinci_getir(false)
+		if isletme.arac.uzerinde_mi(_isci_isi):
+			_arac.ilerleme_goster(_isci_isi, isletme.arac.parcalar[_isci_isi]["ilerleme"], false)
+	_isci_isi = ""
+	if durum != Durum.SOKUM:
+		w.git(Yerler.SOKUMCU_PARK, Vector3(0, 0, 6))
+
+
+## Seyrek isler: presci bosalan araci gonderir, satisci dolan stoku satar, kasalarin seviyesi yukselir.
+func _her_saniye() -> void:
+	arayuz.hat_goster(isletme)
+	if isletme.hat_durumu() == "parcalama" and _ucan_hurda == 0:
+		_ekipman.kasalari_doldur(isletme)
+		if arayuz.pencereler.acik == "satis":
+			arayuz.pencereler.yenile()
+	if _kuruluyor or arayuz.pencere_acik():
+		return
+	var satilacak := isletme.satilacaklar()
+	if not satilacak.is_empty() and not _satis_suruyor and durum != Durum.BALYA:
+		arayuz.bildir(tr("BILDIRIM_SATISCI"))
+		_sat(satilacak, true)
+	_presci_sayaci = _presci_sayaci + 1.0 if durum == Durum.SOKUM and _tutulan == "" and isletme.presci_gondersin_mi() else 0.0
+	if _presci_sayaci >= 2.0:
+		_presci_sayaci = 0.0
+		_prese_gonder()
+
+
+func _hatta_bak() -> void:
+	if _kuruluyor or not durum in [Durum.GELIYOR, Durum.TEKLIF, Durum.SOKUM]:
+		return
 	_birak()
+	_yakin = false
+	arayuz.pencereleri_kapat()
+	kamera.git(Yerler.SHREDDER + Vector3(1.0, 1.2, 4.6), 40.0, 30.0, 38.0, 0.24)
+	arayuz.hat_goster(isletme)
+	arayuz.panel_ac("hat")
+	arayuz.ipucu("")
+
+
+func _hattan_don() -> void:
+	if durum == Durum.TEKLIF:
+		_teklife_bak()
+		return
+	kamera.genel()
+	arayuz.panel_ac("genel")
+	_genel_guncelle()
+	arayuz.ipucu("IPUCU_GELIYOR" if durum == Durum.GELIYOR else "")
+	_ipucu_guncelle()
 
 
 ## Emis unitesi varsa tapalara sivinin renginde hortum uzanir.
@@ -974,6 +1122,7 @@ func _prese_gonder() -> void:
 	_birak()
 	_yakin = false
 	durum = Durum.PRESE_GIDIYOR
+	_isci_birak()
 	arayuz.panel_ac("")
 	arayuz.ipucu("")
 	_usta.git(Vector3(2.4, 0, -4.6), Yerler.PRES)
@@ -989,15 +1138,21 @@ func _prese_gonder() -> void:
 	durum = Durum.PRES
 	arayuz.pres_goster(0.0, int(isletme.arac.kalan_kg()))
 	arayuz.panel_ac("pres")
-	arayuz.ipucu("IPUCU_PRES")
+	arayuz.ipucu("IPUCU_PRES" if _ekipman.presci == null else "IPUCU_PRESCI")
 
 
 func _pres_ilerlet(delta: float) -> void:
+	# Presci tek basina da basar; oyuncu tutarsa ikisi birlikte hizlanir
+	var hiz := isletme.etki("isci_pres", "hiz")
 	_usta.calisiyor = _pres_basili
-	if not _pres_basili:
+	if _ekipman.presci != null:
+		_ekipman.presci.calisiyor = true
+	if _pres_basili:
+		hiz += 1.0
+	if hiz <= 0.0:
 		return
 	var once := _pres_orani
-	_pres_orani = minf(1.0, _pres_orani + delta * isletme.etki("pres", "pres_hizi") / float(Veri.ekonomi()["pres"]["basma_suresi_sn"]))
+	_pres_orani = minf(1.0, _pres_orani + delta * hiz * isletme.etki("pres", "pres_hizi") / float(Veri.ekonomi()["pres"]["basma_suresi_sn"]))
 	_pres.ayarla(_pres_orani, _arac)
 	arayuz.pres_goster(_pres_orani, int(isletme.arac.kalan_kg()))
 	if _pres_orani > 0.10:
@@ -1023,6 +1178,8 @@ func _presi_bitir() -> void:
 	durum = Durum.BALYA
 	_pres_basili = false
 	_usta.calisiyor = false
+	if _ekipman.presci != null:
+		_ekipman.presci.calisiyor = false
 	var sonuc := isletme.presle()
 	_arac.queue_free()
 	_arac = null
@@ -1089,6 +1246,7 @@ func _restore_basla() -> void:
 
 func _restoreye_gec() -> void:
 	durum = Durum.RESTORE
+	_isci_birak()
 	_yakin = false
 	_pres_basili = false
 	kamera.git(_yakin_hedef(), 17.5, 42.0, 32.0, 0.2)
@@ -1180,9 +1338,11 @@ func _yukselt(ad: String) -> void:
 	await get_tree().create_timer(0.7).timeout
 	while ad == "forklift" and _forklift.mesgul:
 		await get_tree().create_timer(0.1).timeout
-	arayuz.bildir(tr("BILDIRIM_YUKSELDI") % tr(Isletme.seviye_listesi(ad)[seviye]["ad"]), Stil.YESIL, 1.6)
+	arayuz.bildir(tr("BILDIRIM_ISE_ALINDI" if ad.begins_with("isci") else "BILDIRIM_YUKSELDI") % tr(Isletme.seviye_listesi(ad)[seviye]["ad"]), Stil.YESIL, 1.6)
 	await _ekipman.gosterisle_kur(ad, seviye)
 	_ekipman.kasalari_doldur(isletme)
+	kamera.sol_sinir = -14.0 if isletme.hat_var() else -5.0
+	arayuz.hat_goster(isletme)
 	if ad == "lift" and durum == Durum.SOKUM:
 		await _lift.kaldir(_arac)
 	await get_tree().create_timer(0.7).timeout
@@ -1268,14 +1428,16 @@ func _metal_parcasi(metal: String) -> MeshInstance3D:
 
 # --- Satis --------------------------------------------------------------------------------
 
-func _sat(kalemler: Array[String]) -> void:
+## oto: satiscinin kendi cagirdigi kamyon; kamera ve ipucu yerinde kalir.
+func _sat(kalemler: Array[String], oto: bool = false) -> void:
 	if _satis_suruyor or isletme.stok_degeri() == 0:
 		return
 	_satis_ayarla(true)
 	# Fiyat simdi anlasilir; kamyon gelene kadar piyasa degisse de bu gecerlidir
 	var fiyatlar := isletme.piyasa.fiyatlar()
-	arayuz.ipucu("IPUCU_SATIS")
-	var izle := not _yakin and durum in [Durum.BOS, Durum.GELIYOR, Durum.SOKUM]
+	if not oto:
+		arayuz.ipucu("IPUCU_SATIS")
+	var izle := not oto and not _yakin and durum in [Durum.BOS, Durum.GELIYOR, Durum.SOKUM]
 	if izle:
 		kamera.git(Vector3(-2.6, 0, 4.2), 38.0, 30.0, 40.0)
 	await _yol_al()

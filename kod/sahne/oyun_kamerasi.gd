@@ -15,6 +15,8 @@ var uzaklik := GENEL_UZAKLIK
 var yaw := GENEL_YAW
 var egim := GENEL_EGIM
 var hiz := 4.5
+## Arsa buyuyunce sola daha cok kaydirilir.
+var sol_sinir := -5.0
 
 var _h := GENEL_HEDEF
 var _u := GENEL_UZAKLIK
@@ -78,7 +80,7 @@ func kaydir(piksel: Vector2, ekran: Vector2) -> void:
 	var sag := Vector3(cos(y), 0, -sin(y))
 	var ileri := Vector3(-sin(y), 0, -cos(y))
 	hedef += (-sag * piksel.x + ileri * piksel.y / sin(deg_to_rad(_e))) * metre
-	hedef.x = clampf(hedef.x, -5.0, 9.0)
+	hedef.x = clampf(hedef.x, sol_sinir, 9.0)
 	hedef.z = clampf(hedef.z, -9.0, 7.0)
 
 

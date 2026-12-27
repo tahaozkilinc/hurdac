@@ -7,6 +7,9 @@ extends RefCounted
 signal para_degisti(yeni: int, fark: int)
 signal stok_degisti
 signal yukseltildi(ad: String)
+## Kepce istiften bir balya aldi (listenin sonundaki).
+signal hat_aldi
+signal hat_bitirdi
 
 ## Satilabilen stok kalemleri; metal adlari veri/ekonomi.json ile aynidir.
 const KALEMLER: Array[String] = ["parca", "balya", "demir", "aluminyum", "bakir", "sivi"]
@@ -25,8 +28,13 @@ var metaller: Dictionary = {}
 var sivi_stogu: Dictionary = {}
 ## yukseltme adi -> seviye (0 dan baslar)
 var seviyeler: Dictionary = {}
-var istatistik := {"arac": 0, "balya": 0, "parca": 0, "satis": 0, "ceza": 0, "sefer": 0, "restore": 0}
+var istatistik := {"arac": 0, "balya": 0, "parca": 0, "satis": 0, "ceza": 0, "sefer": 0, "restore": 0, "parcalanan": 0}
 var arac: AracKaydi
+## Shredder hatti: {acik, balya, kalan, besleme}. balya bos degilse hattadir; besleme 0..1 kepcenin
+## yolu, kalan parcalanmayi bekleyen kg.
+var hat := {"acik": true, "balya": {}, "kalan": 0.0, "besleme": 0.0}
+## Sahne, istifteki balya yerine oturana kadar hatti bekletir.
+var hat_beklet := false
 var _sira := 0
 
 
@@ -62,9 +70,15 @@ func yukseltme_bedeli(ad: String) -> int:
 	return int(seviye_listesi(ad)[s]["bedel"]) if s < seviye_listesi(ad).size() else -1
 
 
+## Baska bir ekipmana bagliysa onun adi; yoksa ya da alinmissa bos.
+func eksik_gerek(ad: String) -> String:
+	var g: String = Veri.yukseltmeler()[ad].get("gerek", "")
+	return g if g != "" and seviyeler[g] == 0 else ""
+
+
 func yukseltilebilir_mi(ad: String) -> bool:
 	var b := yukseltme_bedeli(ad)
-	return b >= 0 and b <= para
+	return b >= 0 and b <= para and eksik_gerek(ad) == ""
 
 
 func alinabilir_yukseltme_sayisi() -> int:
@@ -193,6 +207,7 @@ func sefere_cik(no: int) -> bool:
 
 
 func zaman_ilerlet(sn: float) -> void:
+	hat_ilerlet(sn)
 	ilanlar.ilerlet(sn, cekici_kapasitesi(), cekici_vinci())
 
 
@@ -269,7 +284,8 @@ func sokum_suresi(tur: String) -> float:
 
 
 ## Parca sokumunu ilerletir. Bittiyse parca rafa girer ve true doner.
-func parca_sok(kimlik: String, sure: float) -> bool:
+## pay: parcayi isci sokerse degerinden kesilen oran.
+func parca_sok(kimlik: String, sure: float, pay: float = 0.0) -> bool:
 	if not arac.sokulebilir_mi(kimlik) or not rafta_yer_var():
 		return false
 	var p: Dictionary = arac.parcalar[kimlik]
@@ -279,10 +295,134 @@ func parca_sok(kimlik: String, sure: float) -> bool:
 	p["sokuldu"] = true
 	_sira += 1
 	istatistik["parca"] += 1
-	raf.append({"no": _sira, "kimlik": kimlik, "tur": p["tur"], "durum": p["durum"], "deger": arac.parca_degeri(kimlik),
+	raf.append({"no": _sira, "kimlik": kimlik, "tur": p["tur"], "durum": p["durum"], "deger": int(snappedf(arac.parca_degeri(kimlik) * (1.0 - pay), 10)),
 		"arac": arac.tur, "renk": arac.renk.to_html(false), "pas": arac.pas()})
 	stok_degisti.emit()
 	return true
+
+
+# --- Isciler ---------------------------------------------------------------------------------
+
+## Sokumcunun siradaki isi: once sivilar, sonra suresine gore en degerli parca. Is yoksa bos.
+## Klasik arac icin karar oyuncunundur, isci el surmez.
+func isci_isi(oyuncunun: String = "") -> String:
+	if arac == null or seviyeler["isci_sokum"] == 0 or arac.restore >= 0.0 or arac.restore_edilebilir_mi():
+		return ""
+	for ad in arac.dolu_sivilar():
+		if ad != oyuncunun:
+			return ad
+	if not rafta_yer_var():
+		return ""
+	var en := ""
+	var en_iyi := -1.0
+	for kimlik in arac.sokulebilirler():
+		var p: Dictionary = arac.parcalar[kimlik]
+		var puan := arac.parca_degeri(kimlik) / sokum_suresi(p["tur"]) + float(p["ilerleme"]) * 1e6
+		if kimlik != oyuncunun and puan > en_iyi:
+			en_iyi = puan
+			en = kimlik
+	return en
+
+
+## Isci ilerletir; is bittiyse true.
+func isci_calis(is_adi: String, sn: float) -> bool:
+	var sure := sn * etki("isci_sokum", "hiz")
+	if arac.sivilar.has(is_adi):
+		return sivi_bosalt(is_adi, sure)
+	return parca_sok(is_adi, sure, etki("isci_sokum", "pay"))
+
+
+## Presci arabayi ancak uzerinde is kalmayinca prese gonderir.
+func presci_gondersin_mi() -> bool:
+	return arac != null and seviyeler["isci_pres"] > 0 and arac.restore < 0.0 and not arac.restore_edilebilir_mi() \
+		and arac.kalan_parca_sayisi() == 0 and arac.dolu_sivilar().is_empty() and balyaya_yer_var()
+
+
+## Satiscinin kamyon cagirip satacagi, yeri dolan stoklar.
+func satilacaklar() -> Array[String]:
+	var l: Array[String] = []
+	if seviyeler["isci_satis"] == 0:
+		return l
+	if not rafta_yer_var():
+		l.append("parca")
+	if not balyaya_yer_var():
+		l.append("balya")
+	for m: String in metaller:
+		if metaller[m] >= kasa_kapasitesi(m) - 0.5:
+			l.append(m)
+	return l
+
+
+# --- Shredder hatti ------------------------------------------------------------------------------
+
+func hat_var() -> bool:
+	return seviyeler["shredder"] > 0
+
+
+## "", "kapali", "bekliyor", "besleme", "parcalama", "dolu:<metal>"
+func hat_durumu() -> String:
+	if not hat_var():
+		return ""
+	if hat["balya"].is_empty():
+		return "bekliyor" if hat["acik"] else "kapali"
+	if hat["besleme"] < 1.0:
+		return "besleme"
+	var m := _dolan_metal()
+	return "dolu:" + m if m != "" else "parcalama"
+
+
+func _dolan_metal() -> String:
+	for m: String in metaller:
+		if metaller[m] >= kasa_kapasitesi(m) - 0.01:
+			return m
+	return ""
+
+
+## Hattin zamanini yurutur; oyun kapaliyken gecen uzun sure de tek seferde verilebilir.
+func hat_ilerlet(sn: float) -> void:
+	if not hat_var():
+		return
+	while sn > 0.0001:
+		if hat["balya"].is_empty():
+			if not hat["acik"] or hat_beklet or balyalar.is_empty():
+				return
+			hat["balya"] = balyalar.pop_back()
+			hat["kalan"] = hat["balya"]["kg"]
+			hat["besleme"] = 0.0
+			hat_aldi.emit()
+			stok_degisti.emit()
+		if hat["besleme"] < 1.0:
+			var kalan_sn: float = (1.0 - hat["besleme"]) * etki("kepce", "besleme_sn")
+			if sn < kalan_sn:
+				hat["besleme"] += sn / etki("kepce", "besleme_sn")
+				return
+			sn -= kalan_sn
+			hat["besleme"] = 1.0
+		# Kasalardan hangisi once dolarsa hat orada durur
+		var kg := minf(hat["kalan"], sn * etki("shredder", "kg_sn"))
+		var bilesim: Dictionary = Veri.ekonomi()["govde_bilesimi"]
+		var verim := etki("ayirici", "verim")
+		for m: String in bilesim:
+			kg = minf(kg, maxf(0.0, kasa_kapasitesi(m) - metaller[m]) / (float(bilesim[m]) * verim))
+		for m: String in bilesim:
+			metaller[m] = minf(kasa_kapasitesi(m), metaller[m] + kg * float(bilesim[m]) * verim)
+		hat["kalan"] -= kg
+		sn -= kg / etki("shredder", "kg_sn")
+		if hat["kalan"] > 0.01:
+			return
+		hat["balya"] = {}
+		hat["kalan"] = 0.0
+		hat["besleme"] = 0.0
+		istatistik["parcalanan"] += 1
+		hat_bitirdi.emit()
+
+
+## Balyanin bir kilosu hatta kac liralik metal verir.
+func hat_kg_degeri() -> float:
+	var t := 0.0
+	for m: String in Veri.ekonomi()["govde_bilesimi"]:
+		t += float(Veri.ekonomi()["govde_bilesimi"][m]) * etki("ayirici", "verim") * piyasa.fiyat(m)
+	return t
 
 
 func beklenen_ceza() -> int:
@@ -382,7 +522,7 @@ func kalem_degeri(kalem: String, fiyatlar: Dictionary = {}) -> int:
 	match kalem:
 		"parca":
 			for p in raf:
-				t += p["deger"]
+				t += snappedf(p["deger"] * etki("isci_satis", "parca_fiyati"), 10)
 		"balya":
 			for b in balyalar:
 				t += snappedf(b["kg"] * b["carpan"] * f["demir"], 10)
@@ -435,7 +575,15 @@ func kapali_gelir(gecen_sn: float) -> int:
 	if gecen_sn < float(a["en_az_dakika"]) * 60.0:
 		return 0
 	var saat := minf(gecen_sn / 3600.0, float(a["en_fazla_saat"]))
-	return int(snappedf(saat * etki("toplama", "tl_saat"), 10))
+	return int(snappedf(saat * kapali_saatlik(), 10))
+
+
+## Kapaliyken saatte kazanilan: toplama noktasi, isciler ve hat.
+func kapali_saatlik() -> float:
+	var t := 0.0
+	for ad: String in ["toplama", "shredder", "isci_sokum", "isci_pres", "isci_satis"]:
+		t += etki(ad, "tl_saat")
+	return t
 
 
 func gelir_ekle(tutar: int) -> void:
@@ -449,7 +597,7 @@ func sozluge() -> Dictionary:
 	return {
 		"para": para, "raf": raf.duplicate(true), "balyalar": balyalar.duplicate(true), "metaller": metaller.duplicate(),
 		"sivi": sivi_stogu.duplicate(), "seviyeler": seviyeler.duplicate(), "istatistik": istatistik.duplicate(),
-		"arac": arac.sozluge() if arac != null else null, "piyasa": piyasa.sozluge(), "ilanlar": ilanlar.sozluge(), "zar": str(zar.state), "sira": _sira,
+		"arac": arac.sozluge() if arac != null else null, "piyasa": piyasa.sozluge(), "ilanlar": ilanlar.sozluge(), "hat": hat.duplicate(true), "zar": str(zar.state), "sira": _sira,
 	}
 
 
@@ -474,6 +622,13 @@ func yukle(d: Dictionary) -> void:
 			sivi_stogu[ad] = float(d["sivi"][ad])
 	for ad: String in seviyeler:
 		seviyeler[ad] = clampi(int(d.get("seviyeler", {}).get(ad, 0)), 0, seviye_listesi(ad).size() - 1)
+	var h: Dictionary = d.get("hat", {})
+	var hb: Dictionary = h.get("balya", {})
+	hat = {"acik": bool(h.get("acik", true)), "balya": {}, "kalan": 0.0, "besleme": 0.0}
+	if hb.has("kg") and hat_var():
+		hat["balya"] = {"kg": float(hb["kg"]), "carpan": float(hb["carpan"]), "renk": hb["renk"], "tohum": int(hb["tohum"])}
+		hat["kalan"] = clampf(float(h.get("kalan", hb["kg"])), 0.0, float(hb["kg"]))
+		hat["besleme"] = clampf(float(h.get("besleme", 0.0)), 0.0, 1.0)
 	for a: String in istatistik:
 		istatistik[a] = int(d.get("istatistik", {}).get(a, 0))
 	var k: Variant = d.get("arac")

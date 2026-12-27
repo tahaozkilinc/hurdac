@@ -25,6 +25,16 @@ const CEKICI_PARK := Vector3(9.9, 0, 1.6)
 const YOL_Z := 12.6
 const ALICI_DURAK := Vector3(-1.2, 0, 11.6)
 const SAHA_X := 7.6
+## Shredder alininca arsa sola dogru buyur.
+const SAHA_GENIS := 17.8
+const SHREDDER := Vector3(-13.6, 0, -8.6)
+const KEPCE := Vector3(-9.6, 0, -8.6)
+const AYIRICI := Vector3(-13.6, 0, -1.7)
+## Hat kurulunca metal kasalari ayiricinin agizlarina tasinir.
+const HAT_KASALAR: Array[Vector3] = [Vector3(-11.5, 0, 0.5), Vector3(-13.6, 0, 1.9), Vector3(-15.7, 0, 0.5)]
+const PRESCI := Vector3(3.0, 0, -5.6)
+const SATISCI := Vector3(2.9, 0, 6.4)
+const SOKUMCU_PARK := Vector3(-2.5, 0, 2.4)
 const SAHA_ARKA := -13.0
 const SAHA_ON := 9.0
 
