@@ -15,13 +15,17 @@ GODOT="$GECICI/Godot.app/Contents/MacOS/Godot"
 "$GODOT" --headless --import
 "$GODOT" --headless --export-release iOS cikti/ios/HurdaUstasi.xcodeproj
 test -s cikti/ios/HurdaUstasi.pck
+# Oyun sifreleme kullanmaz; beyan pakette durursa TestFlight her surumde sormaz
+PLIST=$(find cikti/ios/HurdaUstasi -maxdepth 1 -name '*Info.plist' | head -1)
+/usr/libexec/PlistBuddy -c "Delete :ITSAppUsesNonExemptEncryption" "$PLIST" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
 xcodebuild -version
 xcodebuild -project cikti/ios/HurdaUstasi.xcodeproj -scheme HurdaUstasi -configuration Release \
 	-destination generic/platform=iOS -archivePath cikti/ios/HurdaUstasi.xcarchive \
 	CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="${YAPIM:-1}" archive > cikti/ios/xcode.log 2>&1 \
 	|| { grep -E "error:|warning: .*(sign|icon)" cikti/ios/xcode.log | head -40; tail -40 cikti/ios/xcode.log; exit 1; }
 U=$(ls -d cikti/ios/HurdaUstasi.xcarchive/Products/Applications/*.app)
-for a in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion DTSDKName MinimumOSVersion CFBundleIconName; do
+for a in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion DTSDKName MinimumOSVersion CFBundleIconName ITSAppUsesNonExemptEncryption; do
 	echo "$a = $(/usr/libexec/PlistBuddy -c "Print :$a" "$U/Info.plist")"
 done
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$U/Info.plist")" = com.hurdaustasi.oyun
