@@ -8,9 +8,17 @@ signal ayir_secildi(nolar: Array[int])
 signal yukselt_secildi(ad: String)
 signal ilan_secildi(no: int)
 signal yeni_oyun_secildi
+## -1: uc gorevin ek odulu
+signal gorev_secildi(no: int)
+signal basari_secildi(kimlik: String)
+signal siparis_secildi(no: int)
+signal tasin_secildi
+signal ihaleye_girildi
+signal ihale_teklifi
 
 const RAF_SAYFASI := 6
 const GRUPLAR: Array[String] = ["sokum", "isleme", "cekici", "hat", "isci"]
+const DEFTER: Array[String] = ["gorev", "siparis", "album", "basari", "sehir"]
 
 var isletme: Isletme
 ## Alici kamyonu yoldayken yeni satis baslatilamaz.
@@ -46,11 +54,28 @@ var _donus_metin: Label
 var _donus_para: Label
 var _donus_alt: Label
 var _yenile_bekliyor := false
+var _defter_sekmeler: Dictionary = {}
+var _defter_liste: VBoxContainer
+var _defter_sayfa := "gorev"
+var _defter_saati := 0.0
+var _i_araclar: HBoxContainer
+var _i_deger: Label
+var _i_fiyat: Label
+var _i_lider: Label
+var _i_sayac: ProgressBar
+var _i_dugme: Button
 
 
 func _process(_delta: float) -> void:
 	if _yenile_bekliyor and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		yenile()
+	if acik == "ihale":
+		_ihale_canli()
+	elif acik == "defter" and _defter_sayfa == "siparis":
+		_defter_saati += _delta
+		if _defter_saati > 1.0:
+			_defter_saati = 0.0
+			yenile()
 
 
 func kur(ara: Arayuz) -> void:
@@ -69,6 +94,8 @@ func kur(ara: Arayuz) -> void:
 	_ayar_kur()
 	_onay_kur()
 	_donus_kur()
+	_defter_kur()
+	_ihale_kur()
 
 
 func ac(ad: String) -> void:
@@ -106,6 +133,10 @@ func yenile() -> void:
 			_ilan_yaz()
 		"ayar":
 			_ayar_yaz()
+		"defter":
+			_defter_yaz()
+		"ihale":
+			_ihale_yaz()
 
 
 # --- Ortak parcalar -----------------------------------------------------------------
@@ -153,11 +184,11 @@ func _satis_kur() -> void:
 	for kalem in Isletme.KALEMLER:
 		var metal := Piyasa.metaller().has(kalem)
 		var h := _satir(liste, 12)
-		var ikon_adi: String = "kasa" if metal else {"parca": "raf", "balya": "balya", "sivi": "damla"}[kalem]
+		var ikon_adi: String = "kasa" if metal else {"parca": "raf", "balya": "balya", "kulce": "kulce", "sivi": "damla"}[kalem]
 		h.add_child(_ortada(Stil.resim(ikon_adi, 62, Color.html(Piyasa.metaller()[kalem]["renk"]).lightened(0.3) if metal else Color.WHITE)))
 		var y := Stil.dikey(-10)
 		h.add_child(_genis(y))
-		var ad: String = Piyasa.metaller()[kalem]["ad"] if metal else {"parca": "SATIS_PARCALAR", "balya": "SATIS_BALYALAR", "sivi": "SATIS_SIVILAR"}[kalem]
+		var ad: String = Piyasa.metaller()[kalem]["ad"] if metal else {"parca": "SATIS_PARCALAR", "balya": "SATIS_BALYALAR", "kulce": "SATIS_KULCELER", "sivi": "SATIS_SIVILAR"}[kalem]
 		y.add_child(Stil.yazi(tr(ad), 40))
 		var s := {"miktar": Stil.yazi("", 32, Stil.YAZI_SOLUK, false)}
 		y.add_child(s["miktar"])
@@ -183,6 +214,7 @@ func _satis_kur() -> void:
 		b.pressed.connect(_satis_sec.bind([kalem] as Array[String]))
 		h.add_child(_ortada(b))
 		s["dugme"] = b
+		s["satir"] = h.get_parent()
 		_satis[kalem] = s
 	var alt := Stil.yatay(18)
 	v.add_child(alt)
@@ -210,6 +242,9 @@ func _satis_yaz() -> void:
 				s["raf"].disabled = isletme.raf.is_empty()
 			"balya":
 				s["miktar"].text = tr("SATIS_BALYA") % [isletme.balyalar.size(), isletme.balya_kapasitesi(), Stil.kg(isletme.balya_kg())]
+			"kulce":
+				s["satir"].visible = isletme.seviyeler["firin"] > 0
+				s["miktar"].text = tr("SATIS_KULCE") % [isletme.kulce_sayisi(), isletme.kulce_kapasitesi()]
 			"sivi":
 				s["miktar"].text = tr("SATIS_LITRE") % int(isletme.sivi_litresi())
 			_:
@@ -617,3 +652,214 @@ func donus(gecen_sn: float, gelir: int) -> void:
 	var en_fazla := int(Veri.ekonomi()["kapali_gelir"]["en_fazla_saat"])
 	_donus_alt.text = tr("DONUS_DOLU") % en_fazla if gecen_sn > en_fazla * 3600.0 else tr("DONUS_KAYNAK_ISCI" if isletme.kapali_saatlik() > isletme.etki("toplama", "tl_saat") else "DONUS_KAYNAK")
 	ac("donus")
+
+
+# --- Defter: gorev, siparis, album, basari, sehir -----------------------------------------------
+
+func _defter_kur() -> void:
+	var v := _ara.panel_yap("defter", self)
+	var ust := Stil.yatay(14)
+	v.add_child(ust)
+	for s in DEFTER:
+		var b := Stil.dugme("", Stil.GRI, "", 27, 108)
+		Stil.dar_kenar(b, 6)
+		b.pressed.connect(func() -> void:
+			_defter_sayfa = s
+			_defter_yaz())
+		ust.add_child(_genis(b))
+		_defter_sekmeler[s] = b
+	_defter_liste = Stil.dikey(10)
+	v.add_child(_defter_liste)
+	v.add_child(_kapat_dugmesi())
+
+
+func _defter_yaz() -> void:
+	var sayi := {"gorev": isletme.gorevler.bekleyen_gorev(isletme), "basari": isletme.gorevler.bekleyen_basari(isletme),
+		"siparis": isletme.siparisler.liste.filter(func(s: Dictionary) -> bool: return isletme.siparise_verilebilir(s) > 0.0).size()}
+	for s: String in _defter_sekmeler:
+		var b: Button = _defter_sekmeler[s]
+		b.text = tr("DEFTER_" + s.to_upper()) + (" (%d)" % sayi[s] if sayi.get(s, 0) > 0 else "")
+		b.modulate = Color.WHITE if s == _defter_sayfa else Color(1, 1, 1, 0.5)
+	_bosalt(_defter_liste)
+	match _defter_sayfa:
+		"gorev":
+			_gorevleri_yaz()
+		"siparis":
+			_siparisleri_yaz()
+		"album":
+			_albumu_yaz()
+		"basari":
+			_basarilari_yaz()
+		"sehir":
+			_sehri_yaz()
+
+
+func _defter_aciklama(metin: String, renk: Color = Stil.YAZI_SOLUK) -> void:
+	var y := Stil.yazi(metin, 32, renk, false)
+	y.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_defter_liste.add_child(y)
+
+
+## Hedefli satir: ikon, baslik, ilerleme ve odul dugmesi.
+func _odul_satiri(ikon: String, baslik: String, oran: float, sayi: String, odul: int, alindi: bool, olay: Callable, bosluk: int = 12) -> void:
+	var h := _satir(_defter_liste, bosluk)
+	var hazir := oran >= 1.0 and not alindi
+	h.add_child(_ortada(Stil.resim(ikon, 64, Stil.SARI if hazir else (Stil.YESIL if alindi else Color.WHITE))))
+	var o := Stil.dikey(-2)
+	h.add_child(_genis(_ortada(o)))
+	var ust := Stil.yatay(10)
+	o.add_child(ust)
+	var ad := Stil.yazi(baslik, 34)
+	ad.clip_text = true
+	ust.add_child(_genis(ad))
+	ust.add_child(Stil.yazi(sayi, 30, Stil.YAZI_SOLUK, false))
+	var p := Stil.ilerleme(Stil.YESIL if oran >= 1.0 else Stil.SARI, 18)
+	p.value = minf(1.0, oran)
+	o.add_child(p)
+	var b := Stil.dugme(tr("DEFTER_ALINDI") if alindi else Stil.para(odul), Stil.YESIL if hazir else Stil.GRI, "", 34, 88)
+	b.custom_minimum_size.x = 240
+	Stil.dar_kenar(b, 12)
+	b.disabled = not hazir
+	b.pressed.connect(olay)
+	h.add_child(_ortada(b))
+
+
+func _gorevleri_yaz() -> void:
+	var g := isletme.gorevler
+	_defter_aciklama(tr("GOREV_ACIKLAMA"))
+	for n in g.liste.size():
+		var d: Dictionary = Veri.gorevler()["gunluk"][g.liste[n]["kimlik"]]
+		var simdi := g.ilerleme(g.liste[n], isletme)
+		var hedef: int = g.liste[n]["hedef"]
+		_odul_satiri(d["ikon"], tr(d["ad"]) % Stil.sayi(hedef), float(simdi) / hedef, "%d / %d" % [simdi, hedef], g.odul(isletme), g.liste[n]["alindi"], gorev_secildi.emit.bind(n))
+	var alinan := g.liste.filter(func(x: Dictionary) -> bool: return x["alindi"]).size()
+	_odul_satiri("yildiz", tr("GOREV_HEPSI"), float(alinan) / maxi(1, g.liste.size()), "%d / %d" % [alinan, g.liste.size()], g.hepsi_odulu(isletme), g.hepsi_alindi, gorev_secildi.emit.bind(-1))
+
+
+func _basarilari_yaz() -> void:
+	for kimlik: String in Veri.gorevler()["basarilar"]:
+		var d: Dictionary = Veri.gorevler()["basarilar"][kimlik]
+		var b := isletme.gorevler.basari(kimlik, isletme)
+		var para: bool = d.has("para")
+		var hedef: String = Stil.para(b["hedef"]) if para else Stil.sayi(b["hedef"])
+		var oran: float = float(b["simdi"]) / b["hedef"]
+		_odul_satiri(d["ikon"], tr(d["ad"]) % hedef, oran, Stil.oran(minf(1.0, floorf(oran * 100.0) / 100.0)) if para else Stil.sayi(mini(b["simdi"], b["hedef"])), b["odul"], b["bitti"], basari_secildi.emit.bind(kimlik), 6)
+
+
+func _siparisleri_yaz() -> void:
+	_defter_aciklama(tr("SIPARIS_ACIKLAMA") if not isletme.siparisler.liste.is_empty() else tr("SIPARIS_YOK"))
+	for s in isletme.siparisler.liste:
+		var h := _satir(_defter_liste, 14)
+		var metal: bool = s["tip"] == "metal"
+		h.add_child(_ortada(Stil.resim("kasa" if metal else "raf", 84, Color.html(Piyasa.metaller()[s["tur"]]["renk"]).lightened(0.3) if metal else Color(0.62, 0.80, 1.0))))
+		var o := Stil.dikey(-4)
+		h.add_child(_genis(o))
+		o.add_child(Stil.yazi(tr("SIPARIS_METAL") % [Stil.kg(s["adet"]), tr(Piyasa.metaller()[s["tur"]]["ad"])] if metal else tr("SIPARIS_PARCA") % [int(s["adet"]), tr(Veri.parcalar()[s["tur"]]["ad"])], 40))
+		o.add_child(Stil.yazi(tr("SIPARIS_FIYAT") % [Stil.yuzde(s["carpan"] - 1.0), Stil.para(s["prim"])], 32, Stil.SARI, false))
+		o.add_child(Stil.yazi(tr("SIPARIS_DURUM") % [int(s["verilen"]), int(s["adet"]), Stil.sure(s["kalan"])], 32, Color(1.0, 0.5, 0.4) if s["kalan"] < 120.0 else Stil.YAZI_SOLUK, false))
+		var n := isletme.siparise_verilebilir(s)
+		var b := Stil.dugme(tr("DUGME_TESLIM") % (Stil.kg(n) if metal else Stil.sayi(int(n))) if n > 0.0 else tr("SIPARIS_STOK_YOK"), Stil.YESIL, "", 32, 108)
+		b.custom_minimum_size.x = 262
+		b.disabled = n <= 0.0
+		b.pressed.connect(siparis_secildi.emit.bind(s["no"]))
+		h.add_child(_ortada(b))
+
+
+func _albumu_yaz() -> void:
+	var a: Dictionary = Veri.gorevler()["album"]
+	_defter_aciklama(tr("ALBUM_ACIKLAMA") % [Stil.oran(a["arac_primi"]), Stil.oran(a["tamam_primi"])])
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 12)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_defter_liste.add_child(g)
+	for renk: String in a["araclar"]:
+		var var_mi := isletme.album.has(renk)
+		var h := _satir(g, 14)
+		_genis(h.get_parent())
+		h.add_child(_ortada(Stil.resim("arac_klasik", 110, Color.html(renk).lightened(0.25) if var_mi else Color(1, 1, 1, 0.16))))
+		var o := Stil.dikey(-6)
+		h.add_child(_ortada(o))
+		o.add_child(Stil.yazi(tr(a["araclar"][renk]) if var_mi else "?", 38, Stil.YAZI if var_mi else Stil.YAZI_SOLUK))
+		o.add_child(Stil.yazi(tr("ALBUM_VAR") if var_mi else tr("ALBUM_ARANIYOR"), 28, Stil.YESIL.lightened(0.3) if var_mi else Stil.YAZI_SOLUK, false))
+	_defter_aciklama(tr("ALBUM_TOPLAM") % [isletme.album.size(), a["araclar"].size(), Stil.yuzde(isletme.album_primi())], Stil.SARI)
+
+
+func _sehri_yaz() -> void:
+	var s: Dictionary = Veri.gorevler()["sehir"]
+	var adlar: Array = s["adlar"]
+	_defter_liste.add_child(Stil.yazi(tr(adlar[isletme.sehir % adlar.size()]), 52))
+	_defter_aciklama(tr("SEHIR_PRIM") % Stil.yuzde(isletme.satis_carpani() - 1.0), Stil.SARI)
+	_defter_aciklama(tr("SEHIR_ACIKLAMA") % [tr(adlar[(isletme.sehir + 1) % adlar.size()]), Stil.yuzde(s["satis_primi"])], Stil.YAZI)
+	var b := Stil.dugme(tr("DUGME_TASIN") if isletme.tasinabilir_mi() else tr("SEHIR_GEREK"), Stil.MAVI, "sube", 38, 120)
+	b.disabled = not isletme.tasinabilir_mi()
+	b.pressed.connect(func() -> void:
+		onay(tr("SEHIR_ONAY_BASLIK"), tr("SEHIR_ONAY_METIN"), tr("DUGME_VAZGEC"), "", tr("DUGME_TASIN_EVET"), tasin_secildi.emit))
+	_defter_liste.add_child(b)
+
+
+# --- Ihale ------------------------------------------------------------------------------------------
+
+func _ihale_kur() -> void:
+	var v := _ara.panel_yap("ihale", self)
+	v.add_child(Stil.yazi(tr("IHALE_BASLIK"), 52))
+	_i_araclar = Stil.yatay(12)
+	v.add_child(_i_araclar)
+	_i_deger = Stil.yazi("", 34, Stil.YAZI_SOLUK, false)
+	v.add_child(_i_deger)
+	_i_fiyat = Stil.yazi("", 80, Stil.SARI)
+	_i_fiyat.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_i_fiyat)
+	_i_lider = Stil.yazi("", 40)
+	_i_lider.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_i_lider)
+	_i_sayac = Stil.ilerleme(Stil.KIRMIZI, 30)
+	v.add_child(_i_sayac)
+	var h := Stil.yatay(18)
+	v.add_child(h)
+	_i_dugme = Stil.dugme("", Stil.YESIL, "ihale", 44, 140)
+	_i_dugme.pressed.connect(func() -> void:
+		if isletme.ihale.asama == Ihale.Asama.ACIK:
+			ihaleye_girildi.emit()
+		else:
+			ihale_teklifi.emit())
+	h.add_child(_genis(_i_dugme))
+	h.add_child(_kapat_dugmesi())
+
+
+func _ihale_yaz() -> void:
+	_bosalt(_i_araclar)
+	for k in isletme.ihale.araclar:
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", Stil.kutu(Stil.KOYU2, 24, 10, 10))
+		_i_araclar.add_child(_genis(p))
+		var o := Stil.dikey(-4)
+		p.add_child(o)
+		var r := Stil.resim("arac_" + k.tur, 110, k.renk.lightened(0.35))
+		r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		o.add_child(r)
+		var y := Stil.yazi(tr(k.tanim()["ad"]), 28)
+		y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		y.clip_text = true
+		o.add_child(y)
+	_i_deger.text = tr("IHALE_DEGER") % Stil.para(isletme.ihale.deger)
+	_ihale_canli()
+
+
+func _ihale_canli() -> void:
+	var i := isletme.ihale
+	_i_fiyat.text = Stil.para(i.fiyat)
+	var yeter := isletme.para >= i.sonraki_teklif()
+	if i.asama == Ihale.Asama.ACIK:
+		_i_lider.text = tr("IHALE_ACILIS")
+		_i_lider.add_theme_color_override("font_color", Stil.YAZI_SOLUK)
+		_i_sayac.value = i.kalan / float(Ihale.ayar()["acik_sn"])
+		_i_dugme.text = tr("DUGME_IHALEYE_GIR")
+		_i_dugme.disabled = false
+		return
+	_i_lider.text = tr("IHALE_TEKLIF_YOK") if i.lider < 0 else (tr("IHALE_SENDE") if i.lider == 0 else tr("IHALE_RAKIPTE") % tr(Ihale.ayar()["rakipler"][i.lider - 1]))
+	_i_lider.add_theme_color_override("font_color", Stil.YAZI if i.lider < 0 else (Stil.YESIL.lightened(0.3) if i.lider == 0 else Color(1.0, 0.5, 0.4)))
+	_i_sayac.value = i.geri_sayim / float(Ihale.ayar()["sayac_sn"])
+	_i_dugme.disabled = i.lider == 0 or not yeter
+	_i_dugme.text = tr("IHALE_BEKLE") if i.lider == 0 else (tr("DUGME_TEKLIF_VER") % Stil.para(i.sonraki_teklif()) if yeter else tr("DUGME_PARA_YOK"))

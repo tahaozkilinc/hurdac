@@ -30,6 +30,10 @@ static func ilanlar() -> Dictionary:
 	return _oku("ilanlar")
 
 
+static func gorevler() -> Dictionary:
+	return _oku("gorevler")
+
+
 static func _oku(ad: String) -> Dictionary:
 	if _onbellek.has(ad):
 		return _onbellek[ad]

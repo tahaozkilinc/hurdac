@@ -9,6 +9,9 @@ var forklift: Forklift
 var usta: Usta
 var kendi: KendiCekici
 var hat: Hat
+var firin: Firin
+var _sube: MeshInstance3D
+var _sube_bomu: MeshInstance3D
 ## Isciler; ise alinana kadar null
 var sokumcu: Usta
 var presci: Usta
@@ -25,6 +28,9 @@ func _ready() -> void:
 	add_child(_saha)
 	hat = Hat.new()
 	add_child(hat)
+	firin = Firin.new()
+	firin.position = Yerler.FIRIN
+	add_child(firin)
 	pres = Pres.new()
 	pres.position = Yerler.PRES
 	add_child(pres)
@@ -75,6 +81,10 @@ func kur(ad: String, seviye: int) -> void:
 			_arsayi_buyut(seviye > 0)
 		"ayirici", "kepce":
 			hat.seviye_ver(ad, seviye)
+		"firin":
+			firin.seviye_ver(seviye)
+		"sube":
+			_subeyi_kur(seviye)
 		"isci_sokum":
 			sokumcu = _isci(sokumcu, seviye, Yerler.SOKUMCU_PARK, Vector3(0, 0, 6), Color(0.86, 0.42, 0.14), Color(0.95, 0.95, 0.92))
 		"isci_pres":
@@ -105,6 +115,40 @@ func kur(ad: String, seviye: int) -> void:
 			_sabit[ad].mesh = EkipmanModeli.sivi_unitesi(seviye).mesh() if seviye > 0 else null
 		"toplama":
 			_sabit[ad].mesh = EkipmanModeli.toplama(seviye).mesh()
+
+
+## Ikinci hurdalik cekici cebinin sagindaki arsada kendi basina calisir.
+func _subeyi_kur(seviye: int) -> void:
+	if seviye == 0:
+		return
+	if _sube == null:
+		_sube = MeshInstance3D.new()
+		_sube.material_override = Kalip.malzeme()
+		_sube.position = Yerler.SUBE
+		add_child(_sube)
+		_sube_bomu = FirinModeli.sube_bomu().dugum()
+		_sube_bomu.position = Vector3(0.4, 3.4, 0.2)
+		_sube.add_child(_sube_bomu)
+		var yazi := Label3D.new()
+		yazi.text = tr("SUBE_TABELA")
+		yazi.font = Stil.kalin()
+		yazi.font_size = 130
+		yazi.pixel_size = 0.0045
+		yazi.outline_size = 0
+		yazi.modulate = Color(0.16, 0.13, 0.10)
+		yazi.position = Vector3(-3.0, 3.1, -Yerler.SUBE_YARI.y + 2.68)
+		_sube.add_child(yazi)
+		var renk := Color(0.24, 0.46, 0.56)
+		var kamyon := MakineModeli.kamyon(renk).dugum()
+		kamyon.position = Vector3(0, 0, 4.4)
+		kamyon.add_child(MakineModeli.acik_kasa(renk).dugum())
+		_sube.add_child(kamyon)
+	_sube.mesh = FirinModeli.sube(seviye - 1).mesh()
+
+
+func _process(_delta: float) -> void:
+	if _sube_bomu != null:
+		_sube_bomu.rotation.y = sin(Time.get_ticks_msec() * 0.0005) * 1.3 + 1.2
 
 
 func _isci(eski: Usta, seviye: int, yer: Vector3, bak: Vector3, tulum: Color, baret: Color) -> Usta:
@@ -152,6 +196,7 @@ func _kasalari_kur(seviye: int) -> void:
 
 ## Kasalarin dolulugunu gosterir.
 func kasalari_doldur(isletme: Isletme) -> void:
+	firin.doldur(isletme)
 	for metal: String in _kasalar:
 		var k: Dictionary = _kasalar[metal]
 		var oran: float = isletme.metaller[metal] / isletme.kasa_kapasitesi(metal)
@@ -185,6 +230,10 @@ func bakis(ad: String) -> Dictionary:
 			return {"hedef": Yerler.SHREDDER + Vector3(1.0, 1.6, 2.6), "uzaklik": 37.0, "yaw": 30.0}
 		"kepce":
 			return {"hedef": Yerler.KEPCE + Vector3(0, 3.0, 0), "uzaklik": 31.0, "yaw": 30.0}
+		"firin":
+			return {"hedef": Yerler.FIRIN + Vector3(1.4, 1.6, 0), "uzaklik": 30.0, "yaw": 26.0}
+		"sube":
+			return {"hedef": Yerler.SUBE + Vector3(0, 0.6, 0.6), "uzaklik": 50.0, "yaw": 26.0}
 		"ayirici":
 			return {"hedef": Yerler.AYIRICI + Vector3(0, 1.4, 0), "uzaklik": 24.0, "yaw": 30.0}
 		"isci_sokum":
@@ -212,6 +261,13 @@ func _dugumler(ad: String) -> Array[Node3D]:
 			if u != null:
 				l.append(u)
 			return l
+		"firin":
+			return [firin]
+		"sube":
+			var l: Array[Node3D] = []
+			if _sube != null:
+				l.append(_sube)
+			return l
 		"pres":
 			return [pres]
 		"raf":
@@ -232,8 +288,8 @@ func _dugumler(ad: String) -> Array[Node3D]:
 
 ## Yeni ekipman yukaridan iner, yere vurur, toz kalkar.
 func gosterisle_kur(ad: String, seviye: int) -> void:
-	var ilk := seviye == 1 and ad in ["lift", "sivi", "forklift", "shredder", "isci_sokum", "isci_pres", "isci_satis"]
-	if ilk and ad.begins_with("isci"):
+	var ilk := seviye == 1 and ad in ["lift", "sivi", "forklift", "shredder", "isci_sokum", "isci_pres", "isci_satis", "firin", "sube"]
+	if ilk and (ad.begins_with("isci") or ad == "sube"):
 		kur(ad, seviye)
 	var liste := _dugumler(ad)
 	if not ilk:

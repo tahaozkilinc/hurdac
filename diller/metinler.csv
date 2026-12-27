@@ -323,9 +323,9 @@ ETKI_VERIM,Verim
 ETKI_BESLEME,Balya taşıma
 ETKI_ISCI_HIZ,Çalışma hızı
 ETKI_ISCI_PAY,Parçadan payı
-ETKI_KAPALI,Kapalıyken saatte
+ETKI_KAPALI,Kapalı saat
 GRUP_HAT,HAT
-GRUP_ISCI,İŞÇİ
+GRUP_ISCI,EKİP
 GEREK_SHREDDER,Önce shredder
 HAT_BASLIK,Shredder hattı
 HAT_KAPALI,Durduruldu
@@ -352,3 +352,104 @@ YUK_ISCI_PRES_NE,Boşalan aracı prese gönderip basar
 YUK_ISCI_SATIS_NE,Dolan rafı ve kasaları kendisi satar
 BILDIRIM_ISE_ALINDI,İşe alındı: %s
 IPUCU_PRESCI,Presçi basıyor. Basılı tutarsan hızlanır
+YUK_FIRIN,Fırın
+YUK_FIRIN_NE,Kasadaki metali eritip külçe döker
+FIRIN_0,Fırın kurulu değil
+FIRIN_1,Potalı fırın
+FIRIN_2,Ark fırını
+YUK_SUBE,İkinci hurdalık
+YUK_SUBE_NE,"Kendi ekibiyle çalışır, kazancını sen toplarsın"
+SUBE_0,Arsa boş
+SUBE_1,Küçük şube
+SUBE_2,Büyük şube
+ETKI_KULCE,Külçe değeri
+ETKI_DOKUM,Döküm süresi
+ETKI_SAATTE,Saatte
+SATIS_KULCELER,Külçeler
+SATIS_KULCE,%d / %d adet
+GOREV_ARAC,%s araç al
+GOREV_PARCA,%s parça sök
+GOREV_BALYA,%s balya bas
+GOREV_SIVI,%s sıvı boşalt
+GOREV_SIPARIS,%s sipariş tamamla
+GOREV_SEFER,Çekiciyi %s kez gönder
+GOREV_PAZARLIK,Pazarlıkla %s araç al
+GOREV_AYRILAN,%s parçayı hurdaya ayır
+GOREV_PARCALANAN,%s balya parçala
+GOREV_IHALE,%s ihale kazan
+GOREV_KULCE,%s külçe dök
+BASARI_ARAC,%s araç
+BASARI_PARCA,%s parça sökümü
+BASARI_SATIS,%s satış
+BASARI_SEFER,%s çekici seferi
+BASARI_SIPARIS,%s sipariş
+BASARI_RESTORE,%s klasik yenileme
+BASARI_PARCALANAN,%s parçalanan balya
+BASARI_IHALE,%s ihale
+BASARI_KULCE,%s külçe
+BASARI_GOREV,%s günlük görev
+RAKIP_1,Köşebaşı Hurda
+RAKIP_2,Demir Kardeşler
+RAKIP_3,Acele Nakliye
+ALBUM_1,Vişne
+ALBUM_2,Çam yeşili
+ALBUM_3,Krem
+ALBUM_4,Lacivert
+ALBUM_5,Bal rengi
+ALBUM_6,Buz mavisi
+ALBUM_7,Gece siyahı
+ALBUM_8,Mürdüm
+SEHIR_1,Yeşilova
+SEHIR_2,Bozkır
+SEHIR_3,Limankent
+SEHIR_4,Karlıdağ
+SUBE_TABELA,2. ŞUBE
+DEFTER_GOREV,GÖREV
+DEFTER_SIPARIS,SİPARİŞ
+DEFTER_ALBUM,ALBÜM
+DEFTER_BASARI,BAŞARI
+DEFTER_SEHIR,ŞEHİR
+DEFTER_ALINDI,Alındı
+GOREV_ACIKLAMA,Her gün üç yeni görev gelir. Ödüller hurdalığınla birlikte büyür.
+GOREV_HEPSI,Üçünü de bitir
+SIPARIS_ACIKLAMA,"Alıcılar piyasanın üstünde öder. Parça parça teslim edebilirsin, süre yalnız oynarken işler."
+SIPARIS_YOK,"Şu an sipariş yok. Çalışmaya devam et, birazdan gelir."
+SIPARIS_PARCA,%d x %s
+SIPARIS_METAL,%s %s
+SIPARIS_FIYAT,"Fiyat %s, bitince %s"
+SIPARIS_DURUM,"Verilen %d / %d, süre %s"
+SIPARIS_STOK_YOK,Stokta yok
+DUGME_TESLIM,Teslim et (%s)
+ALBUM_ACIKLAMA,"Restore ettiğin her klasik albüme girer ve bütün satışlarına kalıcı %s ekler. Albüm tamamlanınca %s daha."
+ALBUM_VAR,Albümde
+ALBUM_ARANIYOR,Aranıyor
+ALBUM_TOPLAM,"%d / %d klasik, satışlara %s"
+SEHIR_PRIM,Kalıcı satış primin: %s
+SEHIR_ACIKLAMA,"%s seni bekliyor. Taşınınca hurdalığını sıfırdan kurarsın ama bütün satışların kalıcı olarak %s artar. Albüm, başarılar ve istatistikler seninle gelir."
+SEHIR_GEREK,Önce ikinci hurdalığı aç
+SEHIR_ONAY_BASLIK,Yeni şehir
+SEHIR_ONAY_METIN,"Para, ekipman ve stok burada kalır, geri dönüş yok. Emin misin?"
+DUGME_TASIN,Yeni şehre taşın
+DUGME_TASIN_EVET,"Evet, taşın"
+IHALE_BASLIK,Toplu araç ihalesi
+IHALE_KISA,İhale %s
+IHALE_SURUYOR,İhale sürüyor
+IHALE_DEGER,Tahmini parça ve metal değeri: %s
+IHALE_ACILIS,Açılış fiyatı
+IHALE_TEKLIF_YOK,Henüz teklif yok
+IHALE_SENDE,En yüksek teklif sende
+IHALE_RAKIPTE,Önde: %s
+IHALE_BEKLE,Öndesin
+DUGME_IHALEYE_GIR,İHALEYE GİR
+DUGME_TEKLIF_VER,Teklif ver %s
+IPUCU_IHALE,İhaleden aldığın araç geliyor
+BILDIRIM_SIPARIS,Yeni sipariş geldi
+BILDIRIM_SIPARIS_KACTI,Siparişin süresi doldu
+BILDIRIM_SIPARIS_TAMAM,Sipariş tamam: %s
+BILDIRIM_TESLIM,Teslim edildi: %s
+BILDIRIM_IHALE,Toplu araç ihalesi açıldı
+BILDIRIM_IHALE_KAZANDIN,"İhale senin: %s, araçlar yolda"
+BILDIRIM_IHALE_KAYIP,İhaleyi rakip aldı
+BILDIRIM_YENI_GUN,Yeni günün görevleri geldi
+BILDIRIM_GOREV_HAZIR,Ödülün hazır: deftere bak
+BILDIRIM_SEHIR,Hoş geldin: %s

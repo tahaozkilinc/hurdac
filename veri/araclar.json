@@ -191,7 +191,7 @@
 		"ad": "ARAC_KLASIK",
 		"govde_kg": 760,
 		"istenen_fiyat": [30000, 42000],
-		"renkler": ["#7a2430", "#2f4f4a", "#c9bfa0", "#34486e"],
+		"renkler": ["#7a2430", "#2f4f4a", "#c9bfa0", "#34486e", "#d79a35", "#8fb3c2", "#2a2a30", "#6b4a78"],
 		"ilan": {"agirlik": 3, "km": [20, 45], "vinc": 0},
 		"restore": {"taban_bedel": 18000, "eksik_carpani": 1.3, "onarim_carpani": 0.55, "satis": [135000, 180000], "sure_sn": 9},
 		"sivilar": {"yakit": [2, 10], "yag": [3, 5], "antifriz": [3, 6]},

@@ -2,16 +2,23 @@ class_name SahaModeli
 extends RefCounted
 ## Arsa, yol, cit, baraka ve cevre susleri. Hepsi tek mesh: tek cizim cagrisi.
 
-const TOPRAK := Color(0.62, 0.52, 0.40)
 const BETON := Color(0.62, 0.61, 0.58)
 const ASFALT := Color(0.30, 0.31, 0.34)
-const CIM := Color(0.47, 0.56, 0.33)
 const AHSAP := Color(0.52, 0.38, 0.25)
 const SAC_RENKLERI: Array[Color] = [Color(0.33, 0.46, 0.52), Color(0.55, 0.36, 0.26), Color(0.42, 0.50, 0.42), Color(0.60, 0.58, 0.53), Color(0.48, 0.33, 0.28), Color(0.36, 0.42, 0.50)]
 
 
+## Zemin renkleri sehre gore degisir.
+static var toprak := Color(0.62, 0.52, 0.40)
+static var cim := Color(0.47, 0.56, 0.33)
 ## Sol citin x uzakligi; arsa buyuyunce artar.
 static var _sol := Yerler.SAHA_X
+
+
+static func sehre_gore(sehir: int) -> void:
+	var s: Dictionary = Veri.gorevler()["sehir"]
+	cim = Color.html(s["cim"][sehir % s["cim"].size()])
+	toprak = Color.html(s["toprak"][sehir % s["toprak"].size()])
 
 
 static func kur(genis: bool = false) -> Node3D:
@@ -36,8 +43,8 @@ static func _zemin() -> Kalip:
 	var k := Kalip.new()
 	var zar := RandomNumberGenerator.new()
 	zar.seed = 11
-	k.dortgen(Vector3(-60, -0.03, -60), Vector3(60, -0.03, -60), Vector3(60, -0.03, 60), Vector3(-60, -0.03, 60), CIM, Vector3.UP)
-	_yer(k, -_sol - 0.6, Yerler.SAHA_X + 0.6, Yerler.SAHA_ARKA - 0.6, 10.2, 0.0, TOPRAK)
+	k.dortgen(Vector3(-60, -0.03, -60), Vector3(60, -0.03, -60), Vector3(60, -0.03, 60), Vector3(-60, -0.03, 60), cim, Vector3.UP)
+	_yer(k, -_sol - 0.6, Yerler.SAHA_X + 0.6, Yerler.SAHA_ARKA - 0.6, 10.2, 0.0, toprak)
 	# Yol, kaldirim, seritler
 	_yer(k, -60, 60, 10.2, 15.4, 0.002, ASFALT)
 	k.kutu(Vector3(-32.0, 0.05, 9.95), Vector3(56.0, 0.12, 0.5), BETON)
@@ -63,24 +70,24 @@ static func _zemin() -> Kalip:
 		_yer(k, -14.8, -12.4, -6.2, -0.6, 0.011, Kalip.acik(BETON, -0.10))
 		_yer(k, -17.0, -10.2, -0.6, 3.0, 0.010, Kalip.acik(BETON, -0.03))
 		for i in 18:
-			_leke(k, Vector2(zar.randf_range(-17.2, -8.4), zar.randf_range(-12.4, 9.0)), zar.randf_range(0.3, 1.1), 0.004 + i * 0.0001, Kalip.acik(TOPRAK, zar.randf_range(-0.16, 0.10)), zar)
+			_leke(k, Vector2(zar.randf_range(-17.2, -8.4), zar.randf_range(-12.4, 9.0)), zar.randf_range(0.3, 1.1), 0.004 + i * 0.0001, Kalip.acik(toprak, zar.randf_range(-0.16, 0.10)), zar)
 	for i in 5:
 		_yer(k, -2.5, 2.5, -2.02 + i * 1.3, -1.99 + i * 1.3, 0.014, Kalip.acik(BETON, -0.22))
 	for i in 26:
 		var c := Vector2(zar.randf_range(-24, 24), zar.randf_range(-30, 30))
 		if absf(c.x) > 10.5 or c.y < -16.0 or c.y > 19.0:
-			_leke(k, c, zar.randf_range(1.0, 2.6), -0.025 + i * 0.0003, Kalip.acik(CIM, zar.randf_range(-0.08, 0.08)), zar)
+			_leke(k, c, zar.randf_range(1.0, 2.6), -0.025 + i * 0.0003, Kalip.acik(cim, zar.randf_range(-0.08, 0.08)), zar)
 	# Toprak tonlari, yag lekeleri, tekerlek izleri
 	for i in 46:
 		var m := Vector2(zar.randf_range(-7.4, 7.4), zar.randf_range(-12.6, 9.6))
-		_leke(k, m, zar.randf_range(0.25, 1.1), 0.004 + i * 0.0001, Kalip.acik(TOPRAK, zar.randf_range(-0.16, 0.10)), zar)
+		_leke(k, m, zar.randf_range(0.25, 1.1), 0.004 + i * 0.0001, Kalip.acik(toprak, zar.randf_range(-0.16, 0.10)), zar)
 	for i in 9:
 		_leke(k, Vector2(zar.randf_range(-2.0, 2.0), zar.randf_range(-3.0, 3.0)), zar.randf_range(0.12, 0.42), 0.016 + i * 0.0002, Color(0.36, 0.34, 0.33), zar)
 	for i in 5:
 		_leke(k, Vector2(zar.randf_range(3.0, 6.8), zar.randf_range(-4, 6)), zar.randf_range(0.2, 0.5), 0.010 + i * 0.0002, Color(0.34, 0.29, 0.25), zar)
 	for s: float in [-0.85, 0.85]:
 		for i in 9:
-			_yer(k, s - 0.13, s + 0.13, 3.5 + i * 0.75, 4.05 + i * 0.75, 0.011, Kalip.acik(TOPRAK, -0.17))
+			_yer(k, s - 0.13, s + 0.13, 3.5 + i * 0.75, 4.05 + i * 0.75, 0.011, Kalip.acik(toprak, -0.17))
 	# Raylar
 	for s: float in [-0.62, 0.62]:
 		k.kutu(Vector3(s, 0.05, -4.3), Vector3(0.09, 0.10, 14.0), Color(0.45, 0.42, 0.40))
@@ -103,6 +110,8 @@ static func _zemin() -> Kalip:
 		if p.x < 0.0 and p.x > -_sol + 0.4 and p.z > Yerler.SAHA_ARKA and p.z < 9.4:
 			continue
 		if p.x > 8.0 and p.x < 12.0 and p.z > 0.0 and p.z < 10.4:
+			continue
+		if p.x > Yerler.SUBE.x - Yerler.SUBE_YARI.x - 0.5 and p.z > -9.0 and p.z < 9.4:
 			continue
 		_ot(k, p, zar)
 	return k
@@ -178,7 +187,7 @@ static func _yapilar() -> Kalip:
 	k.cubuk(Vector3(7.0, 5.1, -6.4), Vector3(6.0, 5.3, -6.4), 0.08, Color(0.42, 0.44, 0.45))
 	k.kutu(Vector3(5.85, 5.26, -6.4), Vector3(0.55, 0.12, 0.28), Color(0.95, 0.90, 0.70), 0.03)
 	# Agaclar
-	for t: Vector3 in [Vector3(-10.5, 0, -8), Vector3(-11.5, 0, -1.5), Vector3(-10.2, 0, 5.5), Vector3(-7, 0, -16.5), Vector3(-1, 0, -17.5), Vector3(5, 0, -16.2), Vector3(10.5, 0, -12.5), Vector3(11.5, 0, -4), Vector3(14, 0, 5), Vector3(-9, 0, 19), Vector3(-2, 0, 20.5), Vector3(5, 0, 19), Vector3(12, 0, 20), Vector3(16, 0, -9), Vector3(-16, 0, -12), Vector3(2, 0, -22), Vector3(-9, 0, -22), Vector3(12, 0, -20)]:
+	for t: Vector3 in [Vector3(-10.5, 0, -8), Vector3(-11.5, 0, -1.5), Vector3(-10.2, 0, 5.5), Vector3(-7, 0, -16.5), Vector3(-1, 0, -17.5), Vector3(5, 0, -16.2), Vector3(10.5, 0, -12.5), Vector3(11.5, 0, -4), Vector3(13.4, 0, 5), Vector3(-9, 0, 19), Vector3(-2, 0, 20.5), Vector3(5, 0, 19), Vector3(12, 0, 20), Vector3(16, 0, -12.6), Vector3(-16, 0, -12), Vector3(2, 0, -22), Vector3(-9, 0, -22), Vector3(12, 0, -20)]:
 		if t.x > -_sol - 1.2 and t.x < 0.0 and t.z > Yerler.SAHA_ARKA - 1.0 and t.z < 10.0:
 			continue
 		_agac(k, t, zar)

@@ -1,0 +1,72 @@
+{
+	"gunluk_adet": 3,
+	"odul_tabani": 2500,
+	"odul_harcama_orani": 0.0045,
+	"hepsi_carpani": 1.5,
+	"gunluk": {
+		"arac": { "ad": "GOREV_ARAC", "ikon": "arac_binek", "stat": "arac", "hedef": [3, 5] },
+		"parca": { "ad": "GOREV_PARCA", "ikon": "anahtar", "stat": "parca", "hedef": [25, 45] },
+		"balya": { "ad": "GOREV_BALYA", "ikon": "balya", "stat": "balya", "hedef": [3, 5] },
+		"sivi": { "ad": "GOREV_SIVI", "ikon": "damla", "stat": "sivi", "hedef": [8, 14] },
+		"siparis": { "ad": "GOREV_SIPARIS", "ikon": "siparis", "stat": "siparis", "hedef": [1, 2] },
+		"sefer": { "ad": "GOREV_SEFER", "ikon": "kamyon", "stat": "sefer", "hedef": [2, 4] },
+		"pazarlik": { "ad": "GOREV_PAZARLIK", "ikon": "para", "stat": "pazarlik", "hedef": [1, 3] },
+		"ayrilan": { "ad": "GOREV_AYRILAN", "ikon": "ayir", "stat": "ayrilan", "hedef": [3, 8] },
+		"parcalanan": { "ad": "GOREV_PARCALANAN", "ikon": "shredder", "stat": "parcalanan", "hedef": [3, 6], "gerek": "shredder" },
+		"ihale": { "ad": "GOREV_IHALE", "ikon": "ihale", "stat": "ihale", "hedef": [1, 1], "gerek": "shredder" },
+		"kulce": { "ad": "GOREV_KULCE", "ikon": "kulce", "stat": "kulce", "hedef": [10, 25], "gerek": "firin" }
+	},
+	"basarilar": {
+		"arac": { "ad": "BASARI_ARAC", "ikon": "arac_binek", "stat": "arac", "hedef": [10, 50, 150, 400], "odul": [5000, 25000, 80000, 250000] },
+		"parca": { "ad": "BASARI_PARCA", "ikon": "anahtar", "stat": "parca", "hedef": [100, 600, 2000, 6000], "odul": [5000, 25000, 80000, 250000] },
+		"satis": { "ad": "BASARI_SATIS", "ikon": "etiket", "stat": "satis", "hedef": [100000, 1000000, 5000000, 20000000], "odul": [5000, 30000, 100000, 300000], "para": true },
+		"sefer": { "ad": "BASARI_SEFER", "ikon": "kamyon", "stat": "sefer", "hedef": [5, 30, 100, 250], "odul": [5000, 25000, 80000, 200000] },
+		"siparis": { "ad": "BASARI_SIPARIS", "ikon": "siparis", "stat": "siparis", "hedef": [3, 20, 60, 150], "odul": [5000, 25000, 80000, 200000] },
+		"restore": { "ad": "BASARI_RESTORE", "ikon": "yildiz", "stat": "restore", "hedef": [1, 4, 10, 25], "odul": [10000, 40000, 100000, 250000] },
+		"parcalanan": { "ad": "BASARI_PARCALANAN", "ikon": "shredder", "stat": "parcalanan", "hedef": [5, 40, 150, 400], "odul": [15000, 50000, 120000, 300000] },
+		"ihale": { "ad": "BASARI_IHALE", "ikon": "ihale", "stat": "ihale", "hedef": [1, 8, 25, 60], "odul": [15000, 50000, 120000, 300000] },
+		"kulce": { "ad": "BASARI_KULCE", "ikon": "kulce", "stat": "kulce", "hedef": [20, 200, 800, 2500], "odul": [20000, 60000, 150000, 350000] },
+		"gorev": { "ad": "BASARI_GOREV", "ikon": "tamam", "stat": "gorev", "hedef": [5, 30, 90, 200], "odul": [5000, 25000, 80000, 200000] }
+	},
+	"siparis": {
+		"adet": 2,
+		"ara_sn": 150,
+		"sure_sn": [600, 1080],
+		"parca_adedi": [2, 5],
+		"parca_carpani": [1.5, 1.9],
+		"metal_ihtimali": 0.35,
+		"metal_orani": [0.3, 0.6],
+		"metal_carpani": [1.25, 1.45],
+		"bitirme_primi": 0.35
+	},
+	"ihale": {
+		"gerek": "shredder",
+		"ara_sn": 420,
+		"acik_sn": 150,
+		"arac_adedi": [2, 4],
+		"turler": { "taksi": 12, "minibus": 30, "kamyon": 34, "ismakinesi": 16, "vagon": 8 },
+		"acilis_orani": 0.30,
+		"artis_orani": 0.06,
+		"rakip_siniri": [0.35, 0.68],
+		"rakip_bekleme_sn": [1.2, 3.4],
+		"sayac_sn": 6,
+		"rakipler": ["RAKIP_1", "RAKIP_2", "RAKIP_3"]
+	},
+	"album": {
+		"arac_primi": 0.01,
+		"tamam_primi": 0.05,
+		"aranan_ihtimali": 0.6,
+		"araclar": {
+			"7a2430": "ALBUM_1", "2f4f4a": "ALBUM_2", "c9bfa0": "ALBUM_3", "34486e": "ALBUM_4",
+			"d79a35": "ALBUM_5", "8fb3c2": "ALBUM_6", "2a2a30": "ALBUM_7", "6b4a78": "ALBUM_8"
+		}
+	},
+	"sehir": {
+		"gerek": "sube",
+		"satis_primi": 0.2,
+		"baslangic_parasi": 30000,
+		"adlar": ["SEHIR_1", "SEHIR_2", "SEHIR_3", "SEHIR_4"],
+		"cim": ["#788f54", "#b59a62", "#5f8f7a", "#c9cfd2"],
+		"toprak": ["#9e8566", "#b98a5a", "#8f8672", "#8a7c70"]
+	}
+}

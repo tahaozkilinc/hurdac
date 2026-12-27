@@ -63,3 +63,7 @@ static func parilti(kok: Node, yer: Vector3) -> void:
 
 static func sicrama(kok: Node, yer: Vector3, renk: Color, adet: int = 24) -> void:
 	_patlama(kok, yer, adet, renk, 0.12, 3.6, 0.8, 9.0, 70.0)
+
+
+static func duman(kok: Node, yer: Vector3) -> void:
+	_patlama(kok, yer, 4, Color(0.62, 0.62, 0.64), 0.42, 1.1, 1.6, -0.9, 25.0)

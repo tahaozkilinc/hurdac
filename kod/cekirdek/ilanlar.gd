@@ -14,6 +14,8 @@ var sefer: Dictionary = {}
 var zar := RandomNumberGenerator.new()
 var _sira := 0
 var _sayac := 0.0
+## Albumde eksik olan klasik renkleri; yeni klasik ilani cogunlukla bunlardan cikar.
+var aranan: Array[String] = []
 
 
 func _init(tohum: int = -1) -> void:
@@ -87,6 +89,8 @@ func _ekle(kapasite: float, vinc: int, uygun_olsun: bool) -> void:
 	var tur := _sec(agirliklar)
 	var k := AracKaydi.uret(tur, zar)
 	var klasik: bool = k.tanim().has("restore")
+	if klasik and not aranan.is_empty() and zar.randf() < float(Veri.gorevler()["album"]["aranan_ihtimali"]):
+		k.renk = Color.html(aranan[zar.randi() % aranan.size()])
 	_kaydet(k, k.istenen, AracKaydi.tur_agirligi(tur), int(k.tanim()["ilan"]["vinc"]), k.tanim()["ilan"]["km"], "", "", klasik)
 	if klasik:
 		nadir_ilan.emit()

@@ -56,6 +56,7 @@ var _isci_isi := ""
 var _raf_uyarildi := false
 var _presci_sayaci := 0.0
 var _saniye := 0.0
+var _bekleyen_gorev := -1
 var _raf_malzemeleri: Dictionary = {}
 
 var _kayit: Kayit
@@ -87,13 +88,17 @@ func _ready() -> void:
 	arayuz.pencereler.isletme = isletme
 	_bagla()
 	_cekiciyi_diz()
-	kamera.sol_sinir = -14.0 if isletme.hat_var() else -5.0
+	_kamera_siniri()
+	isletme.gorevler.gunu_ver(Gorevler.bugun(), isletme)
 	arayuz.para_goster(isletme.para, true)
 	arayuz.stok_goster(isletme)
 	if isletme.arac != null:
 		_aractan_devam()
 	else:
 		_yeni_arac()
+	if isletme.sehir > 0 and isletme.harcanan() == 0:
+		var adlar: Array = Veri.gorevler()["sehir"]["adlar"]
+		arayuz.bildir(tr("BILDIRIM_SEHIR") % tr(adlar[isletme.sehir % adlar.size()]), Stil.SARI, 3.5)
 	_kayit.oturum_yedegi()
 	match _kayit.kaynak:
 		Kayit.Kaynak.YEDEK:
@@ -105,6 +110,11 @@ func _ready() -> void:
 		_ara_bitti(float(eski.get("zaman", 0.0)))
 
 
+func _kamera_siniri() -> void:
+	kamera.sol_sinir = -14.0 if isletme.hat_var() else -5.0
+	kamera.sag_sinir = 20.0 if isletme.seviyeler["sube"] > 0 else 9.0
+
+
 ## Test ayarlari: "-- --tohum=5 --kayit=deneme"
 static func _arg(ad: String, yoksa: String) -> String:
 	for a in OS.get_cmdline_user_args():
@@ -114,6 +124,7 @@ static func _arg(ad: String, yoksa: String) -> String:
 
 
 func _saha_kur() -> void:
+	SahaModeli.sehre_gore(isletme.sehir)
 	_ekipman = Ekipman.new()
 	add_child(_ekipman)
 	_pres = _ekipman.pres
@@ -221,6 +232,29 @@ func _bagla() -> void:
 	isletme.hat_bitirdi.connect(func() -> void:
 		_kirli = true
 		_ekipman.kasalari_doldur(isletme))
+	isletme.kulce_dokuldu.connect(func(metal: String) -> void: _ekipman.firin.dokuldu(metal))
+	isletme.siparisler.geldi.connect(func(_s: Dictionary) -> void: arayuz.bildir(tr("BILDIRIM_SIPARIS"), Stil.MAVI, 2.6))
+	isletme.siparisler.kacti.connect(func(_s: Dictionary) -> void: arayuz.bildir(tr("BILDIRIM_SIPARIS_KACTI"), Stil.SARI))
+	isletme.siparisler.degisti.connect(_degisti)
+	isletme.ihale.acildi.connect(func() -> void: arayuz.bildir(tr("BILDIRIM_IHALE"), Stil.MAVI, 3.0))
+	isletme.ihale.degisti.connect(func() -> void:
+		arayuz.durumlari_goster(isletme)
+		if arayuz.pencereler.acik == "ihale":
+			if isletme.ihale.asama == Ihale.Asama.YOK:
+				arayuz.pencereleri_kapat()
+			else:
+				arayuz.pencereler.yenile())
+	isletme.ihale.bitti.connect(func(kazandi: bool, fiyat: int) -> void:
+		arayuz.bildir(tr("BILDIRIM_IHALE_KAZANDIN") % Stil.para(fiyat) if kazandi else tr("BILDIRIM_IHALE_KAYIP"), Stil.YESIL if kazandi else Stil.SARI, 3.2)
+		_kaydet())
+	arayuz.pencereler.ihaleye_girildi.connect(isletme.ihale.gir)
+	arayuz.pencereler.ihale_teklifi.connect(func() -> void: isletme.ihale.teklif_ver(isletme))
+	arayuz.pencereler.gorev_secildi.connect(func(no: int) -> void:
+		_odul_goster(isletme.gorevler.hepsini_al(isletme) if no < 0 else isletme.gorevler.odul_al(no, isletme)))
+	arayuz.pencereler.basari_secildi.connect(func(kimlik: String) -> void: _odul_goster(isletme.gorevler.basari_al(kimlik, isletme)))
+	arayuz.pencereler.siparis_secildi.connect(_siparis_ver)
+	arayuz.pencereler.tasin_secildi.connect(_tasin)
+	arayuz.sube_istendi.connect(func() -> void: _odul_goster(isletme.sube_topla()))
 	arayuz.hat_istendi.connect(_hatta_bak)
 	arayuz.hat_geri.connect(_hattan_don)
 	arayuz.hat_cevir.connect(func() -> void:
@@ -252,7 +286,47 @@ func _bagla() -> void:
 	arayuz.pencereler.yeni_oyun_secildi.connect(_bastan)
 
 
+func _odul_goster(tutar: int) -> void:
+	if tutar <= 0:
+		return
+	arayuz.bildir("+" + Stil.para(tutar), Stil.YESIL, 1.2)
+	arayuz.durumlari_goster(isletme)
+	_kaydet()
+
+
+## Teslim edilen parcalar raftan kapiya ucar.
+func _siparis_ver(no: int) -> void:
+	var s := isletme.siparise_ver(no)
+	if s["tutar"] <= 0:
+		return
+	var sira := 0
+	for parca_no: int in s["nolar"]:
+		var d := _raf.al(parca_no)
+		var bas := d.global_position
+		var son := Vector3(0, 1.0, 10.5)
+		var t := d.create_tween()
+		t.tween_interval(sira * 0.12)
+		t.tween_method(func(x: float) -> void: d.global_position = bas.lerp(son, x) + Vector3(0, sin(x * PI) * 2.4, 0), 0.0, 1.0, 0.8).set_trans(Tween.TRANS_SINE)
+		t.tween_property(d, "scale", Vector3.ONE * 0.05, 0.15)
+		t.tween_callback(d.queue_free)
+		sira += 1
+	arayuz.bildir(tr("BILDIRIM_SIPARIS_TAMAM" if s["bitti"] else "BILDIRIM_TESLIM") % Stil.para(s["tutar"]), Stil.YESIL, 2.0)
+	arayuz.durumlari_goster(isletme)
+	_kaydet()
+
+
+func _tasin() -> void:
+	if _kuruluyor or not durum in [Durum.GELIYOR, Durum.TEKLIF, Durum.SOKUM] or not isletme.tasin():
+		return
+	_kaydet()
+	# Kapanan sahne yeni sehrin kaydina dokunmasin
+	_kayit = null
+	yeniden_baslat.call()
+
+
 func _pencere_ac(ad: String) -> void:
+	if ad == "ihale" and isletme.ihale.asama == Ihale.Asama.YOK:
+		return
 	if not _kuruluyor:
 		arayuz.pencereler.ac(ad)
 
@@ -312,7 +386,7 @@ func _ara_bitti(eski_an: float) -> void:
 	if gecen <= 1.0:
 		return
 	isletme.piyasa.uzun_ara(gecen)
-	isletme.zaman_ilerlet(gecen)
+	isletme.zaman_ilerlet(gecen, true)
 	var gelir := isletme.kapali_gelir(gecen)
 	if gelir > 0:
 		isletme.gelir_ekle(gelir)
@@ -466,6 +540,9 @@ func _yeni_arac() -> void:
 	if isletme.ilanlar.yuk_hazir_mi():
 		_kendi_yukunu_indir()
 		return
+	if not isletme.bekleyen.is_empty():
+		_ihale_aracini_getir()
+		return
 	durum = Durum.GELIYOR
 	var ilk_kez: bool = isletme.istatistik["arac"] > 0 and isletme.alinabilir_yukseltme_sayisi() > 0 and isletme.seviyeler.values().max() == 0
 	arayuz.ipucu("IPUCU_YUKSELT" if ilk_kez else "IPUCU_GELIYOR")
@@ -484,6 +561,28 @@ func _yeni_arac() -> void:
 	_pazarlik = Pazarlik.new(kayit)
 	durum = Durum.TEKLIF
 	_teklife_bak()
+
+
+## Ihaleden kazanilan arac: parasi odendi, pazarliksiz iner.
+func _ihale_aracini_getir() -> void:
+	durum = Durum.GELIYOR
+	arayuz.ipucu("IPUCU_IHALE")
+	_genel_guncelle()
+	if not _kuruluyor:
+		arayuz.panel_ac("genel")
+	var kayit := isletme.bekleyen[0]
+	await _modeli_hazirla(kayit.tur)
+	_arac = Arac.new()
+	add_child(_arac)
+	_arac.kur(kayit)
+	await _yol_al()
+	await _cekici.gel(_arac)
+	_yol_mesgul = false
+	await _kurulum_bitsin()
+	isletme.bekleyeni_al()
+	_kaydet()
+	arayuz.pencereleri_kapat()
+	_indir()
 
 
 func _teklife_bak() -> void:
@@ -517,6 +616,8 @@ func _al() -> void:
 		else:
 			arayuz.bildir(tr("BILDIRIM_PARA_YOK"), Stil.KIRMIZI)
 		return
+	if _pazarlik.tur_sayisi > 0:
+		isletme.istatistik["pazarlik"] += 1
 	_indir()
 
 
@@ -730,6 +831,7 @@ func _process(delta: float) -> void:
 	isletme.hat_beklet = durum == Durum.BALYA or _forklift.mesgul
 	isletme.zaman_ilerlet(delta)
 	_ekipman.hat.guncelle(isletme, delta)
+	_ekipman.firin.guncelle(isletme, delta)
 	_isci_yurut(delta)
 	_saniye += delta
 	if _saniye > 1.0:
@@ -896,6 +998,14 @@ func _isci_birak() -> void:
 ## Seyrek isler: presci bosalan araci gonderir, satisci dolan stoku satar, kasalarin seviyesi yukselir.
 func _her_saniye() -> void:
 	arayuz.hat_goster(isletme)
+	arayuz.durumlari_goster(isletme)
+	if isletme.gorevler.gunu_ver(Gorevler.bugun(), isletme):
+		_kirli = true
+		arayuz.bildir(tr("BILDIRIM_YENI_GUN"), Stil.MAVI, 2.6)
+	var hazir := isletme.gorevler.bekleyen_gorev(isletme) + isletme.gorevler.bekleyen_basari(isletme)
+	if hazir > _bekleyen_gorev and _bekleyen_gorev >= 0 and not arayuz.pencere_acik():
+		arayuz.bildir(tr("BILDIRIM_GOREV_HAZIR"), Stil.YESIL, 2.4)
+	_bekleyen_gorev = hazir
 	if isletme.hat_durumu() == "parcalama" and _ucan_hurda == 0:
 		_ekipman.kasalari_doldur(isletme)
 		if arayuz.pencereler.acik == "satis":
@@ -1341,8 +1451,9 @@ func _yukselt(ad: String) -> void:
 	arayuz.bildir(tr("BILDIRIM_ISE_ALINDI" if ad.begins_with("isci") else "BILDIRIM_YUKSELDI") % tr(Isletme.seviye_listesi(ad)[seviye]["ad"]), Stil.YESIL, 1.6)
 	await _ekipman.gosterisle_kur(ad, seviye)
 	_ekipman.kasalari_doldur(isletme)
-	kamera.sol_sinir = -14.0 if isletme.hat_var() else -5.0
+	_kamera_siniri()
 	arayuz.hat_goster(isletme)
+	arayuz.durumlari_goster(isletme)
 	if ad == "lift" and durum == Durum.SOKUM:
 		await _lift.kaldir(_arac)
 	await get_tree().create_timer(0.7).timeout
@@ -1445,6 +1556,10 @@ func _sat(kalemler: Array[String], oto: bool = false) -> void:
 	# Presten cikan balya yerine oturmadan, yeni ekipman kurulmadan yukleme baslamasin
 	while durum == Durum.BALYA or _forklift.mesgul or _kuruluyor or _ucan_hurda > 0:
 		await get_tree().create_timer(0.1).timeout
+	# Bekleyen siparisler toptan satistan once karsilanir: daha cok oderler
+	for s in isletme.siparisler.liste.duplicate():
+		if ("parca" if s["tip"] == "parca" else s["tur"]) in kalemler:
+			_siparis_ver(s["no"])
 	var yuk: Array[Node3D] = []
 	for kalem in kalemler:
 		match kalem:
@@ -1453,6 +1568,13 @@ func _sat(kalemler: Array[String], oto: bool = false) -> void:
 			"balya":
 				yuk.append_array(_balyalar)
 				_balyalar.clear()
+			"kulce":
+				for metal: String in isletme.kulceler:
+					for n in mini(6, isletme.kulceler[metal]):
+						var d := Firin.kulce_dugumu(metal)
+						add_child(d)
+						d.position = _ekipman.firin.istif_yeri()
+						yuk.append(d)
 			"sivi":
 				for ad: String in isletme.sivi_stogu:
 					Efekt.sicrama(self, _variller[ad].position + Vector3(0, 1.0, 0), Color.html(Veri.sivilar()[ad]["renk"]), 10)

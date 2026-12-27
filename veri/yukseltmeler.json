@@ -4,9 +4,9 @@
 		"goster": [["sokum_hizi", "ETKI_SOKUM_HIZI", "kat"]],
 		"seviyeler": [
 			{ "ad": "ALETLER_1", "bedel": 0, "sokum_hizi": 1.0 },
-			{ "ad": "ALETLER_2", "bedel": 10000, "sokum_hizi": 1.35 },
-			{ "ad": "ALETLER_3", "bedel": 45000, "sokum_hizi": 1.8 },
-			{ "ad": "ALETLER_4", "bedel": 180000, "sokum_hizi": 2.5 }
+			{ "ad": "ALETLER_2", "bedel": 15000, "sokum_hizi": 1.35 },
+			{ "ad": "ALETLER_3", "bedel": 260000, "sokum_hizi": 1.8 },
+			{ "ad": "ALETLER_4", "bedel": 880000, "sokum_hizi": 2.5 }
 		]
 	},
 	"lift": {
@@ -14,8 +14,8 @@
 		"goster": [["alt_hizi", "ETKI_ALT_HIZI", "kat"], ["parca_carpani", "ETKI_PARCA_DEGERI", "yuzde"]],
 		"seviyeler": [
 			{ "ad": "LIFT_1", "bedel": 0, "alt_hizi": 1.0, "parca_carpani": 1.0 },
-			{ "ad": "LIFT_2", "bedel": 28000, "alt_hizi": 1.4, "parca_carpani": 1.04 },
-			{ "ad": "LIFT_3", "bedel": 140000, "alt_hizi": 2.0, "parca_carpani": 1.08 }
+			{ "ad": "LIFT_2", "bedel": 420000, "alt_hizi": 1.4, "parca_carpani": 1.04 },
+			{ "ad": "LIFT_3", "bedel": 820000, "alt_hizi": 2.0, "parca_carpani": 1.08 }
 		]
 	},
 	"sivi": {
@@ -23,8 +23,8 @@
 		"goster": [["sivi_hizi", "ETKI_SIVI_HIZI", "kat"], ["sivi_carpani", "ETKI_SIVI_FIYATI", "yuzde"], ["hepsi_birden", "ETKI_HEPSI_BIRDEN", "var"]],
 		"seviyeler": [
 			{ "ad": "SIVI_UNITE_1", "bedel": 0, "sivi_hizi": 1.0, "sivi_carpani": 1.0, "hepsi_birden": 0 },
-			{ "ad": "SIVI_UNITE_2", "bedel": 12000, "sivi_hizi": 1.8, "sivi_carpani": 1.25, "hepsi_birden": 0 },
-			{ "ad": "SIVI_UNITE_3", "bedel": 60000, "sivi_hizi": 2.4, "sivi_carpani": 1.5, "hepsi_birden": 1 }
+			{ "ad": "SIVI_UNITE_2", "bedel": 150000, "sivi_hizi": 1.8, "sivi_carpani": 1.25, "hepsi_birden": 0 },
+			{ "ad": "SIVI_UNITE_3", "bedel": 540000, "sivi_hizi": 2.4, "sivi_carpani": 1.5, "hepsi_birden": 1 }
 		]
 	},
 	"pres": {
@@ -32,9 +32,9 @@
 		"goster": [["pres_hizi", "ETKI_PRES_HIZI", "kat"], ["balya_carpani", "ETKI_BALYA_FIYATI", "yuzde"]],
 		"seviyeler": [
 			{ "ad": "PRES_1", "bedel": 0, "pres_hizi": 1.0, "balya_carpani": 1.0 },
-			{ "ad": "PRES_2", "bedel": 22000, "pres_hizi": 1.3, "balya_carpani": 1.06 },
-			{ "ad": "PRES_3", "bedel": 100000, "pres_hizi": 1.7, "balya_carpani": 1.12 },
-			{ "ad": "PRES_4", "bedel": 300000, "pres_hizi": 2.2, "balya_carpani": 1.2 }
+			{ "ad": "PRES_2", "bedel": 410000, "pres_hizi": 1.3, "balya_carpani": 1.06 },
+			{ "ad": "PRES_3", "bedel": 780000, "pres_hizi": 1.7, "balya_carpani": 1.12 },
+			{ "ad": "PRES_4", "bedel": 2800000, "pres_hizi": 2.2, "balya_carpani": 1.2 }
 		]
 	},
 	"raf": {
@@ -42,8 +42,8 @@
 		"goster": [["raf_kapasitesi", "ETKI_RAF", "sayi"]],
 		"seviyeler": [
 			{ "ad": "RAF_1", "bedel": 0, "raf_kapasitesi": 24 },
-			{ "ad": "RAF_2", "bedel": 9000, "raf_kapasitesi": 32 },
-			{ "ad": "RAF_3", "bedel": 45000, "raf_kapasitesi": 48 }
+			{ "ad": "RAF_2", "bedel": 85000, "raf_kapasitesi": 32 },
+			{ "ad": "RAF_3", "bedel": 530000, "raf_kapasitesi": 48 }
 		]
 	},
 	"forklift": {
@@ -51,8 +51,8 @@
 		"goster": [["balya_kapasitesi", "ETKI_BALYA_ALANI", "sayi"]],
 		"seviyeler": [
 			{ "ad": "FORKLIFT_1", "bedel": 0, "balya_kapasitesi": 6 },
-			{ "ad": "FORKLIFT_2", "bedel": 60000, "balya_kapasitesi": 12 },
-			{ "ad": "FORKLIFT_3", "bedel": 220000, "balya_kapasitesi": 18 }
+			{ "ad": "FORKLIFT_2", "bedel": 440000, "balya_kapasitesi": 12 },
+			{ "ad": "FORKLIFT_3", "bedel": 1900000, "balya_kapasitesi": 18 }
 		]
 	},
 	"kasa": {
@@ -60,19 +60,19 @@
 		"goster": [["demir", "METAL_DEMIR", "kg"], ["aluminyum", "METAL_ALUMINYUM", "kg"], ["bakir", "METAL_BAKIR", "kg"]],
 		"seviyeler": [
 			{ "ad": "KASA_1", "bedel": 0, "demir": 250, "aluminyum": 50, "bakir": 20 },
-			{ "ad": "KASA_2", "bedel": 8000, "demir": 700, "aluminyum": 140, "bakir": 60 },
-			{ "ad": "KASA_3", "bedel": 40000, "demir": 2000, "aluminyum": 400, "bakir": 180 },
-			{ "ad": "KASA_4", "bedel": 180000, "demir": 6000, "aluminyum": 1200, "bakir": 500 }
+			{ "ad": "KASA_2", "bedel": 30000, "demir": 700, "aluminyum": 140, "bakir": 60 },
+			{ "ad": "KASA_3", "bedel": 470000, "demir": 2000, "aluminyum": 400, "bakir": 180 },
+			{ "ad": "KASA_4", "bedel": 900000, "demir": 6000, "aluminyum": 1200, "bakir": 500 }
 		]
 	},
 	"toplama": {
 		"grup": "isleme", "ad": "YUK_TOPLAMA", "ikon": "toplama",
 		"goster": [["tl_saat", "ETKI_TOPLAMA", "para"]],
 		"seviyeler": [
-			{ "ad": "TOPLAMA_1", "bedel": 0, "tl_saat": 500 },
-			{ "ad": "TOPLAMA_2", "bedel": 10000, "tl_saat": 1500 },
-			{ "ad": "TOPLAMA_3", "bedel": 60000, "tl_saat": 4000 },
-			{ "ad": "TOPLAMA_4", "bedel": 200000, "tl_saat": 9000 }
+			{ "ad": "TOPLAMA_1", "bedel": 0, "tl_saat": 1500 },
+			{ "ad": "TOPLAMA_2", "bedel": 90000, "tl_saat": 4000 },
+			{ "ad": "TOPLAMA_3", "bedel": 270000, "tl_saat": 9000 },
+			{ "ad": "TOPLAMA_4", "bedel": 950000, "tl_saat": 18000 }
 		]
 	},
 	"cekici": {
@@ -80,9 +80,9 @@
 		"goster": [["kapasite_kg", "ETKI_KAPASITE", "kg"]],
 		"seviyeler": [
 			{ "ad": "CEKICI_1", "bedel": 0, "kapasite_kg": 1300 },
-			{ "ad": "CEKICI_2", "bedel": 25000, "kapasite_kg": 2000 },
-			{ "ad": "CEKICI_3", "bedel": 120000, "kapasite_kg": 4500 },
-			{ "ad": "CEKICI_4", "bedel": 380000, "kapasite_kg": 9000 }
+			{ "ad": "CEKICI_2", "bedel": 570000, "kapasite_kg": 2000 },
+			{ "ad": "CEKICI_3", "bedel": 760000, "kapasite_kg": 4500 },
+			{ "ad": "CEKICI_4", "bedel": 2100000, "kapasite_kg": 9000 }
 		]
 	},
 	"cekici_motor": {
@@ -90,9 +90,9 @@
 		"goster": [["yol_hizi", "ETKI_YOL_HIZI", "kat"], ["yakit_carpani", "ETKI_YAKIT", "yuzde"]],
 		"seviyeler": [
 			{ "ad": "CEKICI_MOTOR_1", "bedel": 0, "yol_hizi": 1.0, "yakit_carpani": 1.0 },
-			{ "ad": "CEKICI_MOTOR_2", "bedel": 18000, "yol_hizi": 1.3, "yakit_carpani": 0.9 },
-			{ "ad": "CEKICI_MOTOR_3", "bedel": 90000, "yol_hizi": 1.7, "yakit_carpani": 0.8 },
-			{ "ad": "CEKICI_MOTOR_4", "bedel": 260000, "yol_hizi": 2.3, "yakit_carpani": 0.65 }
+			{ "ad": "CEKICI_MOTOR_2", "bedel": 180000, "yol_hizi": 1.3, "yakit_carpani": 0.9 },
+			{ "ad": "CEKICI_MOTOR_3", "bedel": 800000, "yol_hizi": 1.7, "yakit_carpani": 0.8 },
+			{ "ad": "CEKICI_MOTOR_4", "bedel": 2900000, "yol_hizi": 2.3, "yakit_carpani": 0.65 }
 		]
 	},
 	"cekici_vinc": {
@@ -100,8 +100,8 @@
 		"goster": [["yukleme_hizi", "ETKI_YUKLEME", "kat"], ["vinc", "ETKI_VINC", "vinc"]],
 		"seviyeler": [
 			{ "ad": "CEKICI_VINC_1", "bedel": 0, "yukleme_hizi": 1.0, "vinc": 0 },
-			{ "ad": "CEKICI_VINC_2", "bedel": 70000, "yukleme_hizi": 1.6, "vinc": 1 },
-			{ "ad": "CEKICI_VINC_3", "bedel": 300000, "yukleme_hizi": 2.5, "vinc": 2 }
+			{ "ad": "CEKICI_VINC_2", "bedel": 840000, "yukleme_hizi": 1.6, "vinc": 1 },
+			{ "ad": "CEKICI_VINC_3", "bedel": 2200000, "yukleme_hizi": 2.5, "vinc": 2 }
 		]
 	},
 	"shredder": {
@@ -109,9 +109,9 @@
 		"goster": [["kg_sn", "ETKI_SHREDDER", "kg"], ["tl_saat", "ETKI_KAPALI", "para"]],
 		"seviyeler": [
 			{ "ad": "SHREDDER_0", "bedel": 0, "kg_sn": 0, "tl_saat": 0 },
-			{ "ad": "SHREDDER_1", "bedel": 240000, "kg_sn": 16, "tl_saat": 2500 },
-			{ "ad": "SHREDDER_2", "bedel": 480000, "kg_sn": 32, "tl_saat": 6000 },
-			{ "ad": "SHREDDER_3", "bedel": 900000, "kg_sn": 60, "tl_saat": 12000 }
+			{ "ad": "SHREDDER_1", "bedel": 1600000, "kg_sn": 16, "tl_saat": 2500 },
+			{ "ad": "SHREDDER_2", "bedel": 2300000, "kg_sn": 32, "tl_saat": 6000 },
+			{ "ad": "SHREDDER_3", "bedel": 3300000, "kg_sn": 60, "tl_saat": 12000 }
 		]
 	},
 	"ayirici": {
@@ -119,8 +119,8 @@
 		"goster": [["verim", "ETKI_VERIM", "oran"]],
 		"seviyeler": [
 			{ "ad": "AYIRICI_1", "bedel": 0, "verim": 0.76 },
-			{ "ad": "AYIRICI_2", "bedel": 140000, "verim": 0.88 },
-			{ "ad": "AYIRICI_3", "bedel": 380000, "verim": 1.0 }
+			{ "ad": "AYIRICI_2", "bedel": 1700000, "verim": 0.88 },
+			{ "ad": "AYIRICI_3", "bedel": 2400000, "verim": 1.0 }
 		]
 	},
 	"kepce": {
@@ -128,8 +128,26 @@
 		"goster": [["besleme_sn", "ETKI_BESLEME", "sure"]],
 		"seviyeler": [
 			{ "ad": "KEPCE_1", "bedel": 0, "besleme_sn": 14 },
-			{ "ad": "KEPCE_2", "bedel": 110000, "besleme_sn": 9 },
-			{ "ad": "KEPCE_3", "bedel": 320000, "besleme_sn": 5.5 }
+			{ "ad": "KEPCE_2", "bedel": 1800000, "besleme_sn": 9 },
+			{ "ad": "KEPCE_3", "bedel": 3200000, "besleme_sn": 5.5 }
+		]
+	},
+	"firin": {
+		"grup": "hat", "ad": "YUK_FIRIN", "aciklama": "YUK_FIRIN_NE", "ikon": "kulce", "gerek": "shredder",
+		"goster": [["carpan", "ETKI_KULCE", "yuzde"], ["parti_sn", "ETKI_DOKUM", "sure"], ["tl_saat", "ETKI_KAPALI", "para"]],
+		"seviyeler": [
+			{ "ad": "FIRIN_0", "bedel": 0, "carpan": 1.0, "parti_sn": 0, "kulce_kapasitesi": 0, "tl_saat": 0 },
+			{ "ad": "FIRIN_1", "bedel": 2700000, "carpan": 1.25, "parti_sn": 10, "kulce_kapasitesi": 24, "tl_saat": 6000 },
+			{ "ad": "FIRIN_2", "bedel": 3500000, "carpan": 1.4, "parti_sn": 5, "kulce_kapasitesi": 48, "tl_saat": 14000 }
+		]
+	},
+	"sube": {
+		"grup": "isci", "ad": "YUK_SUBE", "aciklama": "YUK_SUBE_NE", "ikon": "sube", "gerek": "shredder",
+		"goster": [["sube_saat", "ETKI_SAATTE", "para"]],
+		"seviyeler": [
+			{ "ad": "SUBE_0", "bedel": 0, "sube_saat": 0 },
+			{ "ad": "SUBE_1", "bedel": 3000000, "sube_saat": 40000 },
+			{ "ad": "SUBE_2", "bedel": 3600000, "sube_saat": 90000 }
 		]
 	},
 	"isci_sokum": {
@@ -137,9 +155,9 @@
 		"goster": [["hiz", "ETKI_ISCI_HIZ", "calisma"], ["pay", "ETKI_ISCI_PAY", "oran"], ["tl_saat", "ETKI_KAPALI", "para"]],
 		"seviyeler": [
 			{ "ad": "ISCI_YOK", "bedel": 0, "hiz": 0, "pay": 0, "tl_saat": 0 },
-			{ "ad": "ISCI_SOKUM_1", "bedel": 35000, "hiz": 0.4, "pay": 0.15, "tl_saat": 1000 },
-			{ "ad": "ISCI_SOKUM_2", "bedel": 130000, "hiz": 0.65, "pay": 0.10, "tl_saat": 2500 },
-			{ "ad": "ISCI_SOKUM_3", "bedel": 420000, "hiz": 1.0, "pay": 0.05, "tl_saat": 6000 }
+			{ "ad": "ISCI_SOKUM_1", "bedel": 430000, "hiz": 0.4, "pay": 0.15, "tl_saat": 1000 },
+			{ "ad": "ISCI_SOKUM_2", "bedel": 860000, "hiz": 0.65, "pay": 0.10, "tl_saat": 2500 },
+			{ "ad": "ISCI_SOKUM_3", "bedel": 3400000, "hiz": 1.0, "pay": 0.05, "tl_saat": 6000 }
 		]
 	},
 	"isci_pres": {
@@ -147,8 +165,8 @@
 		"goster": [["hiz", "ETKI_ISCI_HIZ", "calisma"], ["tl_saat", "ETKI_KAPALI", "para"]],
 		"seviyeler": [
 			{ "ad": "ISCI_YOK", "bedel": 0, "hiz": 0, "tl_saat": 0 },
-			{ "ad": "ISCI_PRES_1", "bedel": 55000, "hiz": 0.7, "tl_saat": 1000 },
-			{ "ad": "ISCI_PRES_2", "bedel": 220000, "hiz": 1.2, "tl_saat": 3000 }
+			{ "ad": "ISCI_PRES_1", "bedel": 460000, "hiz": 0.7, "tl_saat": 1000 },
+			{ "ad": "ISCI_PRES_2", "bedel": 2000000, "hiz": 1.2, "tl_saat": 3000 }
 		]
 	},
 	"isci_satis": {
@@ -156,8 +174,8 @@
 		"goster": [["parca_fiyati", "ETKI_PARCA_DEGERI", "yuzde"], ["tl_saat", "ETKI_KAPALI", "para"]],
 		"seviyeler": [
 			{ "ad": "ISCI_YOK", "bedel": 0, "parca_fiyati": 1.0, "tl_saat": 0 },
-			{ "ad": "ISCI_SATIS_1", "bedel": 90000, "parca_fiyati": 1.0, "tl_saat": 1500 },
-			{ "ad": "ISCI_SATIS_2", "bedel": 300000, "parca_fiyati": 1.05, "tl_saat": 4000 }
+			{ "ad": "ISCI_SATIS_1", "bedel": 580000, "parca_fiyati": 1.0, "tl_saat": 1500 },
+			{ "ad": "ISCI_SATIS_2", "bedel": 3100000, "parca_fiyati": 1.05, "tl_saat": 4000 }
 		]
 	}
 }

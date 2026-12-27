@@ -32,6 +32,10 @@ const KEPCE := Vector3(-9.6, 0, -8.6)
 const AYIRICI := Vector3(-13.6, 0, -1.7)
 ## Hat kurulunca metal kasalari ayiricinin agizlarina tasinir.
 const HAT_KASALAR: Array[Vector3] = [Vector3(-11.5, 0, 0.5), Vector3(-13.6, 0, 1.9), Vector3(-15.7, 0, 0.5)]
+## Ocak genis arsanin on solunda, ikinci hurdalik cekici cebinin saginda.
+const FIRIN := Vector3(-15.0, 0, 6.2)
+const SUBE := Vector3(20.6, 0, -1.0)
+const SUBE_YARI := Vector2(5.6, 7.0)
 const PRESCI := Vector3(3.0, 0, -5.6)
 const SATISCI := Vector3(2.9, 0, 6.4)
 const SOKUMCU_PARK := Vector3(-2.5, 0, 2.4)

@@ -18,7 +18,7 @@ func _ready() -> void:
 			cikti = a.trim_prefix("--cikti=")
 		elif a.begins_with("--senaryo="):
 			senaryo = a.trim_prefix("--senaryo=")
-	if senaryo in ["kayit", "uzun"]:
+	if senaryo in ["kayit", "uzun", "sehir"]:
 		Kayit.new(Oyun._arg("kayit", "")).sil()
 	_oyunu_ac()
 	# Kayda girmeyen kareleri cizmeyerek testi hizlandirir. --fixed-fps ile calistirilmali;
@@ -79,6 +79,14 @@ func _oyna() -> void:
 			await _hat()
 		"isci":
 			await _isci()
+		"defter":
+			await _defter()
+		"ihale":
+			await _ihale()
+		"firin":
+			await _firin()
+		"sehir":
+			await _sehir()
 		_:
 			# a_taksi, a_gemi ...: o araci bastan sona isler
 			await _arac_isle(senaryo.trim_prefix("a_"))
@@ -224,14 +232,15 @@ func _yukselt() -> void:
 	await durum_bekle(Oyun.Durum.TEKLIF, 15)
 	await bekle(0.8)
 	await cek("teklif")
-	oyun.isletme.gelir_ekle(40000)
+	oyun.isletme.gelir_ekle(200000)
 	await bekle(0.8)
 	await dugme_ikon("yukselt")
 	await bekle(0.4)
 	await cek("pencere")
 	var para := oyun.isletme.para
-	await dugme("10.000 TL")
-	denetle(oyun.isletme.seviyeler["aletler"] == 1 and oyun.isletme.para == para - 10000, "el aletleri alindi")
+	var bedel := oyun.isletme.yukseltme_bedeli("aletler")
+	await dugme(_bedel("aletler"))
+	denetle(oyun.isletme.seviyeler["aletler"] == 1 and oyun.isletme.para == para - bedel, "el aletleri alindi")
 	denetle(oyun._kuruluyor and not oyun.arayuz.pencere_acik(), "pencere kapandi, kurulum basladi")
 	await bekle(1.5)
 	await cek("aletler")
@@ -243,7 +252,7 @@ func _yukselt() -> void:
 	await bekle(0.8)
 	await dugme_ikon("geri")
 	await bekle(0.8)
-	oyun.isletme.gelir_ekle(5000000)
+	oyun.isletme.gelir_ekle(200000000)
 	await bekle(0.8)
 	await cek("genel_sokum")
 	for ad: String in ["lift", "sivi", "pres", "raf", "forklift", "kasa", "toplama", "aletler", "lift", "cekici", "cekici_motor", "cekici_vinc"]:
@@ -329,6 +338,10 @@ func _tam_seviye() -> void:
 	await cek("istif")
 
 
+func _bedel(ad: String) -> String:
+	return Stil.para(oyun.isletme.yukseltme_bedeli(ad))
+
+
 func _seviye(ad: String, n: int) -> void:
 	oyun.isletme.seviyeler[ad] = n
 	oyun._ekipman.kur(ad, n)
@@ -336,7 +349,7 @@ func _seviye(ad: String, n: int) -> void:
 
 ## Shredder hatti: dugmeden alinir, istifteki balyayi kepce tasir, metaller kasalara akar.
 func _hat() -> void:
-	oyun.isletme.gelir_ekle(5000000)
+	oyun.isletme.gelir_ekle(200000000)
 	_seviye("kasa", 2)
 	await durum_bekle(Oyun.Durum.TEKLIF, 15)
 	await dugme("SATIN AL")
@@ -355,8 +368,8 @@ func _hat() -> void:
 	await dugme("HAT")
 	await bekle(0.4)
 	await cek("sekme")
-	denetle(_dugmeler(oyun.arayuz).filter(func(b: Button) -> bool: return b.text == "Önce shredder" and b.disabled).size() == 2, "ayirici ve kepce shredder bekliyor")
-	await dugme("240.000 TL")
+	denetle(_dugmeler(oyun.arayuz).filter(func(b: Button) -> bool: return b.text == "Önce shredder" and b.disabled).size() == 3, "ayirici, kepce ve firin shredder bekliyor")
+	await dugme(_bedel("shredder"))
 	await _kurulum_bekle()
 	denetle(oyun.isletme.hat_var(), "shredder alindi")
 	await _hat_dugmesi()
@@ -398,22 +411,22 @@ func _hat() -> void:
 
 ## Butun isciler: oyuncu yalniz satin alir, gerisi kendiliginden yurur.
 func _isci() -> void:
-	oyun.isletme.gelir_ekle(5000000)
+	oyun.isletme.gelir_ekle(200000000)
 	await durum_bekle(Oyun.Durum.TEKLIF, 15)
 	await dugme("SATIN AL")
 	await durum_bekle(Oyun.Durum.SOKUM, 14)
 	await bekle(1.0)
 	await dugme_ikon("geri")
 	await bekle(0.6)
-	for bedel: String in ["35.000 TL", "55.000 TL", "90.000 TL"]:
+	for kim: String in ["isci_sokum", "isci_pres", "isci_satis"]:
 		await dugme("YÜKSELT")
 		await bekle(0.4)
 		if oyun.arayuz.pencereler._yuk_grup != "isci":
-			await dugme("İŞÇİ")
+			await dugme("EKİP")
 			await bekle(0.4)
-		if bedel.begins_with("35"):
+		if kim == "isci_sokum":
 			await cek("sekme")
-		await dugme(bedel)
+		await dugme(_bedel(kim))
 		await bekle(1.6)
 		await cek("ise_alindi")
 		await _kurulum_bekle()
@@ -452,6 +465,192 @@ func _isci() -> void:
 		await bekle(0.5)
 		t += 0.5
 	denetle(oyun.isletme.raf.is_empty() and oyun.isletme.para > para, "satisci dolan rafi satti")
+
+
+## Defter: gorev odulu, siparis teslimi, album ve basari sayfalari.
+func _defter() -> void:
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	var i := oyun.isletme
+	for g in i.gorevler.liste.slice(0, 2):
+		i.istatistik[Veri.gorevler()["gunluk"][g["kimlik"]]["stat"]] += 50
+	i.siparisler.liste.append({"no": 900, "tip": "parca", "tur": "bagaj", "adet": 2.0, "verilen": 0.0, "kalan": 500.0, "toplam": 600.0, "carpan": 1.7, "birim": 300.0, "prim": 450})
+	i.siparisler.liste.append({"no": 901, "tip": "metal", "tur": "bakir", "adet": 10.0, "verilen": 0.0, "kalan": 90.0, "toplam": 600.0, "carpan": 1.3, "birim": 380.0, "prim": 1300})
+	for n in 3:
+		_rafa_koy("bagaj", 300)
+	i.album.append("7a2430")
+	i.album.append("8fb3c2")
+	await bekle(1.2)
+	await cek("rozet")
+	await dugme_ikon("defter")
+	await bekle(0.4)
+	await cek("gorev")
+	var para := i.para
+	await dugme(Stil.para(i.gorevler.odul(i)))
+	await bekle(0.3)
+	denetle(i.para == para + i.gorevler.odul(i) and i.istatistik["gorev"] == 1, "gorev odulu alindi")
+	await dugme("SİPARİŞ")
+	await bekle(0.3)
+	await cek("siparis")
+	para = i.para
+	await dugme("Teslim et")
+	denetle(i.para > para + 450 and i.raf.size() == 1 and oyun._raf._nolar.size() == 1 and i.istatistik["siparis"] == 1, "siparis teslim edildi, raf eslesiyor")
+	await bekle(0.4)
+	await dugme("ALBÜM")
+	await bekle(0.3)
+	await cek("album")
+	i.istatistik["arac"] = 12
+	await dugme("BAŞARI")
+	await bekle(0.3)
+	await cek("basari")
+	para = i.para
+	await dugme("5.000 TL")
+	await bekle(0.3)
+	denetle(i.para >= para + 5000, "basari odulu alindi")
+	await dugme("ŞEHİR")
+	await bekle(0.3)
+	await cek("sehir")
+	denetle(_dugmeler(oyun.arayuz).any(func(b: Button) -> bool: return b.text == tr("SEHIR_GEREK") and b.disabled), "ikinci hurdalik olmadan tasinma kapali")
+	await dugme("Kapat")
+
+
+## Canli ihale: girilir, teklif verilir, kazanilan araclar sirayla pazarliksiz iner.
+func _ihale() -> void:
+	var i := oyun.isletme
+	i.gelir_ekle(20000000)
+	_seviye("shredder", 1)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	var kazandi := false
+	for deneme in 4:
+		i.ihale.sayac = 10000.0
+		await bekle(1.2)
+		if deneme == 0:
+			await cek("acildi")
+		await _dugmeye_bas(oyun.arayuz._ihale, "ihale")
+		await bekle(0.4)
+		if deneme == 0:
+			await cek("pencere")
+		await dugme("İHALEYE GİR")
+		var n := 0
+		var tur := 0
+		while i.ihale.asama == Ihale.Asama.CANLI:
+			if i.ihale.lider != 0 and (tur > 0 or i.ihale.lider > 0):
+				await dugme("Teklif ver")
+				n += 1
+				if n == 1:
+					await cek("teklif")
+			await bekle(0.4)
+			if deneme == 0 and n == 1 and i.ihale.lider > 0:
+				await cek("rakip")
+			tur += 1
+		kazandi = not i.bekleyen.is_empty()
+		if kazandi:
+			break
+	denetle(kazandi and i.istatistik["ihale"] == 1, "ihale kazanildi")
+	denetle(not oyun.arayuz.pencere_acik(), "ihale bitince pencere kapandi")
+	await cek("sonuc")
+	var ilk := i.bekleyen[0]
+	var adet := i.bekleyen.size()
+	await bekle(0.5)
+	await dugme("Geç")
+	await durum_bekle(Oyun.Durum.SOKUM, 40)
+	denetle(i.arac == ilk and i.bekleyen.size() == adet - 1, "kazanilan arac pazarliksiz indi")
+	await bekle(1.0)
+	await cek("arac")
+
+
+## Ocak ve ikinci hurdalik dugmelerinden alinir; kulce dokulur, satilir, sube kasasi toplanir.
+func _firin() -> void:
+	var i := oyun.isletme
+	i.gelir_ekle(200000000)
+	for ad: String in ["shredder", "kasa"]:
+		_seviye(ad, 1)
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await dugme("SATIN AL")
+	await durum_bekle(Oyun.Durum.SOKUM, 14)
+	await bekle(0.8)
+	await dugme_ikon("geri")
+	await bekle(0.6)
+	for ad: String in ["firin", "sube"]:
+		await dugme("YÜKSELT")
+		await bekle(0.4)
+		await dugme(tr("GRUP_" + str(Veri.yukseltmeler()[ad]["grup"]).to_upper()))
+		await bekle(0.3)
+		await cek("sekme_" + ad)
+		await dugme(_bedel(ad))
+		if ad == "firin":
+			for m: String in i.metaller:
+				i.metaller[m] = i.kasa_kapasitesi(m)
+		await bekle(2.1)
+		await cek(ad)
+		await _kurulum_bekle()
+		await bekle(0.5)
+	oyun.kamera.git(Yerler.FIRIN + Vector3(1.4, 1.6, 0), 26.0, 26.0, 34.0)
+	while i.firin_durumu() != "eritme" or i.firin["kalan"] > 1.1 or i.firin["kalan"] < 0.7:
+		await get_tree().process_frame
+	await cek("dokum")
+	i.zaman_ilerlet(130.0)
+	await bekle(1.5)
+	await cek("kulceler")
+	denetle(i.kulce_sayisi() > 5 and oyun._ekipman.firin._istif.multimesh.visible_instance_count >= i.kulce_sayisi() - 1, "kulceler palette")
+	i.firin["acik"] = false
+	await bekle(11.0)
+	await dugme("SAT")
+	await bekle(0.4)
+	await cek("satis")
+	var para := i.para
+	var deger := i.kalem_degeri("kulce")
+	await dugme(Stil.para(deger))
+	var t := 0.0
+	while i.kulce_sayisi() > 0 and t < 25.0:
+		await bekle(0.3)
+		t += 0.3
+	denetle(i.kulce_sayisi() == 0 and i.para == para + deger, "kulceler satildi")
+	i.zaman_ilerlet(3600.0)
+	await bekle(1.2)
+	para = i.para
+	await _dugmeye_bas(oyun.arayuz._sube, "sube")
+	denetle(i.para > para and i.sube_kasa < 100.0, "sube kasasi toplandi")
+	await bekle(8.0)
+	for ad: String in i.seviyeler:
+		_seviye(ad, Isletme.seviye_listesi(ad).size() - 1)
+	oyun._kamera_siniri()
+	oyun.kamera.git(Vector3(19, 0, -1), 50.0, 30.0, 40.0)
+	await bekle(1.5)
+	await cek("sube_2")
+	i.firin["acik"] = true
+	i.metaller["bakir"] = i.kasa_kapasitesi("bakir")
+	oyun.kamera.git(Yerler.FIRIN + Vector3(1.4, 1.6, 0), 28.0, 26.0, 34.0)
+	await bekle(2.5)
+	await cek("firin_2")
+
+
+## Yeni sehir: her sey bastan, album ve prim kalir, zemin rengi degisir.
+func _sehir() -> void:
+	var i := oyun.isletme
+	for ad: String in ["shredder", "sube", "lift"]:
+		_seviye(ad, 1)
+	i.album.append("7a2430")
+	i.istatistik["arac"] = 30
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await dugme_ikon("defter")
+	await bekle(0.3)
+	await dugme("ŞEHİR")
+	await bekle(0.3)
+	await cek("sayfa")
+	await dugme(tr("DUGME_TASIN"))
+	await bekle(0.3)
+	await cek("onay")
+	await dugme(tr("DUGME_TASIN_EVET"))
+	await bekle(1.5)
+	i = oyun.isletme
+	denetle(i.sehir == 1 and i.seviyeler["lift"] == 0 and i.album.size() == 1 and i.istatistik["arac"] == 30, "yeni sehir acildi")
+	await cek("yeni")
+	await durum_bekle(Oyun.Durum.TEKLIF, 15)
+	await dugme("SATIN AL")
+	await durum_bekle(Oyun.Durum.SOKUM, 14)
+	await dugme_ikon("geri")
+	await bekle(1.5)
+	await cek("genel")
 
 
 func _hat_dugmesi() -> void:
@@ -508,7 +707,7 @@ func _hurda() -> void:
 ## Kapat ve ac: her sey yerinde mi, kapali gelir geliyor mu, bozuk kayit ve yeni oyun.
 func _kayit() -> void:
 	await durum_bekle(Oyun.Durum.TEKLIF, 15)
-	oyun.isletme.gelir_ekle(200000)
+	oyun.isletme.gelir_ekle(5000000)
 	await dugme("SATIN AL")
 	await durum_bekle(Oyun.Durum.SOKUM, 12)
 	for ad: String in ["raf", "forklift", "lift", "toplama", "kasa"]:
@@ -577,7 +776,7 @@ func _uzun() -> void:
 	var dakika := float(Oyun._arg("dakika", "20"))
 	# Tek tohumlar fakir baslar, ciftler butun ekipmana ulasacak kadar zengin
 	var zengin := zar.seed % 2 == 0
-	oyun.isletme.gelir_ekle(3500000 if zengin else 30000)
+	oyun.isletme.gelir_ekle(60000000 if zengin else 30000)
 	var gecen := 0.0
 	var son_durum := oyun.durum
 	var ayni := 0.0
@@ -608,7 +807,7 @@ func _uzun() -> void:
 		else:
 			if zengin and oyun.arayuz.pencereler.acik in ["ayar", "onay"]:
 				oyun.arayuz.pencereleri_kapat()
-			var liste := _dugmeler(oyun.arayuz).filter(func(b: Button) -> bool: return not b.disabled and b.text not in ["Yeni oyun", "Evet, sil"])
+			var liste := _dugmeler(oyun.arayuz).filter(func(b: Button) -> bool: return not b.disabled and b.text not in ["Yeni oyun", "Evet, sil", tr("DUGME_TASIN_EVET")])
 			if not liste.is_empty():
 				var b: Button = liste[zar.randi() % liste.size()]
 				var ad := b.text.rstrip(" 0123456789.TL()") if b.text != "" else b.icon.resource_path.get_file()

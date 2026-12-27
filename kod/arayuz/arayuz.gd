@@ -14,6 +14,7 @@ signal restore_basildi
 signal hat_istendi
 signal hat_geri
 signal hat_cevir
+signal sube_istendi
 signal pencere_istendi(ad: String)
 
 var dokunma: DokunmaAlani
@@ -64,6 +65,12 @@ var _h_ilerleme: ProgressBar
 var _h_kazanc: Label
 var _h_dugme: Button
 var _sefer: Button
+## Sol kenarda ust uste dizilen durum dugmeleri
+var _durumlar: VBoxContainer
+var _sube: Button
+var _ihale: Button
+var _defter: Button
+var _defter_rozeti: PanelContainer
 var _sefer_yazi: String = "-"
 
 
@@ -116,8 +123,8 @@ func _yerlestir() -> void:
 	_ust.size = Vector2(ust_en, 84)
 	_ipucu.offset_top = 132 + g.x
 	_surum.position = Vector2(_ust.position.x + 12, 116 + g.x)
-	_sefer.position = Vector2(_ust.position.x, 200 + g.x)
-	_hat.position = Vector2(_ust.position.x, 300 + g.x)
+	_durumlar.position = Vector2(_ust.position.x, 200 + g.x)
+	_defter.position = Vector2(_ust.position.x + ust_en - 100.0, 200 + g.x)
 	_bildirim.offset_top = 230 + g.x
 	for ad: String in _paneller:
 		_panel_yeri(ad)
@@ -213,17 +220,42 @@ func _ust_kur() -> void:
 	_surum = Stil.yazi("", 24, Color(1, 1, 1, 0.6), false)
 	_kok.add_child(_surum)
 	# Cekici yoldayken ya da yukuyle beklerken gorunen dugme
-	_sefer = Stil.dugme("", Color(0.20, 0.23, 0.30), "kamyon", 34, 84)
-	_sefer.visible = false
-	_sefer.pressed.connect(pencere_istendi.emit.bind("ilan"))
-	_kok.add_child(_sefer)
-	_hat = Stil.dugme("", Color(0.20, 0.23, 0.30), "shredder", 34, 84)
-	_hat.visible = false
-	_hat.pressed.connect(hat_istendi.emit)
-	_kok.add_child(_hat)
+	_durumlar = Stil.dikey(14)
+	_kok.add_child(_durumlar)
+	_sefer = _durum_dugmesi("kamyon", pencere_istendi.emit.bind("ilan"))
+	_hat = _durum_dugmesi("shredder", hat_istendi.emit)
+	_sube = _durum_dugmesi("sube", sube_istendi.emit)
+	_ihale = _durum_dugmesi("ihale", pencere_istendi.emit.bind("ihale"))
+	Stil.renk_ver(_ihale, Stil.KIRMIZI)
+	_defter = _ikon_dugmesi("defter", 100, 56, Color(Stil.KOYU, 0.88))
+	_defter.pressed.connect(pencere_istendi.emit.bind("defter"))
+	_kok.add_child(_defter)
+	_defter_rozeti = _rozet_yap(_defter)
 	_ipucu = _serit(Color(Stil.KOYU, 0.80), 36)
 	_ipucu_yazi = _ipucu.get_child(0)
 	_ipucu.visible = false
+
+
+func _durum_dugmesi(ikon: String, olay: Callable) -> Button:
+	var b := Stil.dugme("", Color(0.20, 0.23, 0.30), ikon, 34, 84)
+	b.visible = false
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(olay)
+	_durumlar.add_child(b)
+	return b
+
+
+## Saniyede bir: sube kasasi, acik ihale ve defterdeki bekleyen isler.
+func durumlari_goster(i: Isletme) -> void:
+	_sube.visible = i.seviyeler["sube"] > 0
+	_sube.text = Stil.para(int(snappedf(i.sube_kasa, 10)))
+	_ihale.visible = i.ihale.asama != Ihale.Asama.YOK
+	_ihale.text = tr("IHALE_KISA") % Stil.sure(i.ihale.kalan) if i.ihale.asama == Ihale.Asama.ACIK else tr("IHALE_SURUYOR")
+	var n := i.gorevler.bekleyen_gorev(i) + i.gorevler.bekleyen_basari(i)
+	for s in i.siparisler.liste:
+		n += int(i.siparise_verilebilir(s) >= s["adet"] - s["verilen"] - 0.01)
+	_defter_rozeti.visible = n > 0
+	(_defter_rozeti.get_child(0) as Label).text = str(n)
 
 
 ## Cekicinin durumu: yoldaysa kalan sure, donduyse bekledigi yazar.
@@ -238,7 +270,6 @@ func sefer_goster(i: Ilanlar) -> void:
 	_sefer_yazi = y
 	_sefer.visible = y != ""
 	_sefer.text = y
-	_sefer.reset_size()
 
 
 func _serit(renk: Color, boy: int) -> PanelContainer:
@@ -380,6 +411,10 @@ func _kose_kur() -> void:
 
 ## Dugmenin kosesinde alinabilir yukseltme sayisi.
 func _rozet_ekle(b: Button) -> void:
+	_rozetler.append(_rozet_yap(b))
+
+
+func _rozet_yap(b: Button) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Stil.kutu(Stil.KIRMIZI, 26, 16, 0))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -392,7 +427,8 @@ func _rozet_ekle(b: Button) -> void:
 	y.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(y)
 	b.add_child(p)
-	_rozetler.append(p)
+	p.visible = false
+	return p
 
 
 func genel_guncelle(sokum_var: bool, alinabilir: int) -> void:
@@ -655,7 +691,6 @@ func hat_goster(i: Isletme) -> void:
 		kisa = tr("HAT_KISA_KAPALI")
 	if _hat.text != kisa:
 		_hat.text = kisa
-		_hat.reset_size()
 		Stil.renk_ver(_hat, Stil.KIRMIZI if dolu else Color(0.20, 0.23, 0.30))
 	var oran := 0.0
 	match d:

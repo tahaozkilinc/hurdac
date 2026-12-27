@@ -10,9 +10,10 @@ signal yukseltildi(ad: String)
 ## Kepce istiften bir balya aldi (listenin sonundaki).
 signal hat_aldi
 signal hat_bitirdi
+signal kulce_dokuldu(metal: String)
 
 ## Satilabilen stok kalemleri; metal adlari veri/ekonomi.json ile aynidir.
-const KALEMLER: Array[String] = ["parca", "balya", "demir", "aluminyum", "bakir", "sivi"]
+const KALEMLER: Array[String] = ["parca", "balya", "demir", "aluminyum", "bakir", "kulce", "sivi"]
 
 var zar := RandomNumberGenerator.new()
 var piyasa: Piyasa
@@ -28,13 +29,29 @@ var metaller: Dictionary = {}
 var sivi_stogu: Dictionary = {}
 ## yukseltme adi -> seviye (0 dan baslar)
 var seviyeler: Dictionary = {}
-var istatistik := {"arac": 0, "balya": 0, "parca": 0, "satis": 0, "ceza": 0, "sefer": 0, "restore": 0, "parcalanan": 0}
+var istatistik := {"arac": 0, "balya": 0, "parca": 0, "satis": 0, "ceza": 0, "sefer": 0, "restore": 0, "parcalanan": 0,
+	"sivi": 0, "ayrilan": 0, "kulce": 0, "siparis": 0, "ihale": 0, "pazarlik": 0, "gorev": 0}
 var arac: AracKaydi
 ## Shredder hatti: {acik, balya, kalan, besleme}. balya bos degilse hattadir; besleme 0..1 kepcenin
 ## yolu, kalan parcalanmayi bekleyen kg.
 var hat := {"acik": true, "balya": {}, "kalan": 0.0, "besleme": 0.0}
 ## Sahne, istifteki balya yerine oturana kadar hatti bekletir.
 var hat_beklet := false
+## Firin: metal bos degilse o metalden bir parti eriyor.
+var firin := {"acik": true, "metal": "", "kalan": 0.0}
+## metal -> dokulmus kulce sayisi
+var kulceler: Dictionary = {}
+## Ikinci hurdaligin biriken kazanci
+var sube_kasa := 0.0
+## Ihaleden kazanilip kapiya gelmeyi bekleyen araclar
+var bekleyen: Array[AracKaydi] = []
+var gorevler: Gorevler
+var siparisler: Siparisler
+var ihale: Ihale
+## Restore edilen klasiklerin renkleri
+var album: Array[String] = []
+## Kacinci sehir; her tasinma kalici satis primi verir.
+var sehir := 0
 var _sira := 0
 
 
@@ -47,9 +64,14 @@ func _init(tohum: int = -1) -> void:
 	para = int(Veri.ekonomi()["baslangic_parasi"])
 	for m: String in Piyasa.metaller():
 		metaller[m] = 0.0
+		kulceler[m] = 0
 	for ad: String in Veri.yukseltmeler():
 		seviyeler[ad] = 0
+	gorevler = Gorevler.new(tohum)
+	siparisler = Siparisler.new(tohum)
+	ihale = Ihale.new(tohum)
 	ilanlar = Ilanlar.new(tohum)
+	ilanlar.aranan = album_eksikleri()
 	ilanlar.doldur(cekici_kapasitesi(), cekici_vinci())
 
 
@@ -206,8 +228,22 @@ func sefere_cik(no: int) -> bool:
 	return true
 
 
-func zaman_ilerlet(sn: float) -> void:
-	hat_ilerlet(sn)
+## kapali: oyun acik degilken gecen sure. Siparislerin suresi yalniz oynarken isler.
+func zaman_ilerlet(sn: float, kapali: bool = false) -> void:
+	# Uzun arada hat ile firin sirayla calissin diye sure dilimlenir
+	var kalan := minf(sn, float(Veri.ekonomi()["kapali_gelir"]["en_fazla_saat"]) * 3600.0)
+	while kalan > 0.0:
+		var dilim := minf(kalan, 30.0)
+		hat_ilerlet(dilim)
+		firin_ilerlet(dilim)
+		kalan -= dilim
+	if seviyeler["sube"] > 0:
+		sube_kasa = minf(sube_siniri(), sube_kasa + sn * etki("sube", "sube_saat") / 3600.0)
+	if kapali:
+		siparisler.ara_verildi(sn, self)
+	else:
+		siparisler.ilerlet(sn, self)
+	ihale.ilerlet(sn, self)
 	ilanlar.ilerlet(sn, cekici_kapasitesi(), cekici_vinci())
 
 
@@ -241,6 +277,10 @@ func restore_ilerlet(sn: float) -> int:
 	if arac.restore < 1.0:
 		return -1
 	var tutar := arac.restore_satisi()
+	var renk := arac.renk.to_html(false)
+	if Veri.gorevler()["album"]["araclar"].has(renk) and not album.has(renk):
+		album.append(renk)
+		ilanlar.aranan = album_eksikleri()
 	arac = null
 	istatistik["restore"] += 1
 	istatistik["satis"] += tutar
@@ -270,6 +310,7 @@ func _sivi_ilerlet(ad: String, sure: float) -> bool:
 		return false
 	s["bosaldi"] = true
 	sivi_stogu[ad] = sivi_stogu.get(ad, 0.0) + s["litre"]
+	istatistik["sivi"] += 1
 	stok_degisti.emit()
 	return true
 
@@ -350,6 +391,8 @@ func satilacaklar() -> Array[String]:
 	for m: String in metaller:
 		if metaller[m] >= kasa_kapasitesi(m) - 0.5:
 			l.append(m)
+	if seviyeler["firin"] > 0 and kulce_sayisi() >= kulce_kapasitesi():
+		l.append("kulce")
 	return l
 
 
@@ -425,13 +468,205 @@ func hat_kg_degeri() -> float:
 	return t
 
 
+# --- Firin -------------------------------------------------------------------------------------
+
+func kulce_kapasitesi() -> int:
+	return int(etki("firin", "kulce_kapasitesi"))
+
+
+func kulce_sayisi() -> int:
+	return kulceler.values().reduce(func(t: int, n: int) -> int: return t + n, 0)
+
+
+## "", "kapali", "dolu", "bekliyor", "eritme"
+func firin_durumu() -> String:
+	if seviyeler["firin"] == 0:
+		return ""
+	if firin["metal"] != "":
+		return "eritme"
+	if not firin["acik"]:
+		return "kapali"
+	return "dolu" if kulce_sayisi() >= kulce_kapasitesi() else "bekliyor"
+
+
+## Kasasi en dolu olup bir partiye yeten metal
+func _eritilecek() -> String:
+	var en := ""
+	var en_oran := 0.0
+	for m: String in metaller:
+		var oran: float = metaller[m] / kasa_kapasitesi(m)
+		if metaller[m] >= float(Veri.ekonomi()["kulce_kg"][m]) and oran > en_oran:
+			en = m
+			en_oran = oran
+	return en
+
+
+func firin_ilerlet(sn: float) -> void:
+	if seviyeler["firin"] == 0:
+		return
+	while sn > 0.0001:
+		if firin["metal"] == "":
+			var m := _eritilecek() if firin["acik"] and kulce_sayisi() < kulce_kapasitesi() else ""
+			if m == "":
+				return
+			metaller[m] -= float(Veri.ekonomi()["kulce_kg"][m])
+			firin["metal"] = m
+			firin["kalan"] = etki("firin", "parti_sn")
+			stok_degisti.emit()
+		var gecen := minf(sn, firin["kalan"])
+		firin["kalan"] -= gecen
+		sn -= gecen
+		if firin["kalan"] <= 0.0001:
+			var m: String = firin["metal"]
+			firin["metal"] = ""
+			kulceler[m] += 1
+			istatistik["kulce"] += 1
+			kulce_dokuldu.emit(m)
+			stok_degisti.emit()
+
+
+# --- Ikinci hurdalik, album, sehir ----------------------------------------------------------------
+
+func sube_siniri() -> float:
+	return etki("sube", "sube_saat") * float(Veri.ekonomi()["kapali_gelir"]["en_fazla_saat"])
+
+
+func sube_topla() -> int:
+	var t := int(snappedf(sube_kasa, 10))
+	sube_kasa = 0.0
+	if t > 0:
+		istatistik["satis"] += t
+		_para_ekle(t)
+	return t
+
+
+func album_eksikleri() -> Array[String]:
+	var l: Array[String] = []
+	for r: String in Veri.gorevler()["album"]["araclar"]:
+		if not album.has(r):
+			l.append(r)
+	return l
+
+
+func album_primi() -> float:
+	var a: Dictionary = Veri.gorevler()["album"]
+	return album.size() * float(a["arac_primi"]) + (float(a["tamam_primi"]) if album_eksikleri().is_empty() else 0.0)
+
+
+## Album ve sehirden gelen kalici satis carpani
+func satis_carpani() -> float:
+	return 1.0 + album_primi() + sehir * float(Veri.gorevler()["sehir"]["satis_primi"])
+
+
+func tasinabilir_mi() -> bool:
+	return seviyeler[Veri.gorevler()["sehir"]["gerek"]] > 0
+
+
+## Yeni sehir: hurdalik bastan kurulur; album, basarilar ve istatistik kalir, satis primi artar.
+func tasin() -> bool:
+	if not tasinabilir_mi():
+		return false
+	sehir += 1
+	para = int(Veri.gorevler()["sehir"]["baslangic_parasi"])
+	raf.clear()
+	balyalar.clear()
+	sivi_stogu.clear()
+	bekleyen.clear()
+	arac = null
+	sube_kasa = 0.0
+	hat = {"acik": true, "balya": {}, "kalan": 0.0, "besleme": 0.0}
+	firin = {"acik": true, "metal": "", "kalan": 0.0}
+	for m: String in metaller:
+		metaller[m] = 0.0
+		kulceler[m] = 0
+	for ad: String in seviyeler:
+		seviyeler[ad] = 0
+	siparisler.liste.clear()
+	ihale.kapat()
+	ilanlar.sefer = {}
+	ilanlar.liste.clear()
+	ilanlar.doldur(cekici_kapasitesi(), cekici_vinci())
+	return true
+
+
+## Yukseltmelere bugune kadar harcanan; gorev odulleri buna gore buyur.
+func harcanan() -> int:
+	var t := 0
+	for ad: String in seviyeler:
+		for n in seviyeler[ad] + 1:
+			t += int(seviye_listesi(ad)[n]["bedel"])
+	return t
+
+
+## Ihaleden kalan ilk arac sahaya iner.
+func bekleyeni_al() -> bool:
+	if arac != null or bekleyen.is_empty():
+		return false
+	arac = bekleyen.pop_front()
+	istatistik["arac"] += 1
+	_araca_carpan_ver()
+	stok_degisti.emit()
+	return true
+
+
+# --- Siparis --------------------------------------------------------------------------------------
+
+## Siparise uyan raftaki parcalar (parca no listesi), en ucuzdan baslar.
+func siparise_uyanlar(s: Dictionary) -> Array[int]:
+	var l: Array[int] = []
+	if s["tip"] != "parca":
+		return l
+	var uygun := raf.filter(func(p: Dictionary) -> bool: return p["tur"] == s["tur"])
+	uygun.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["deger"] < b["deger"])
+	for p: Dictionary in uygun.slice(0, int(s["adet"] - s["verilen"])):
+		l.append(p["no"])
+	return l
+
+
+func siparise_verilebilir(s: Dictionary) -> float:
+	return float(siparise_uyanlar(s).size()) if s["tip"] == "parca" else minf(s["adet"] - s["verilen"], floorf(metaller[s["tur"]]))
+
+
+## Eldekini teslim eder. Donen: {tutar, nolar, bitti}
+func siparise_ver(no: int) -> Dictionary:
+	var s := siparisler.bul(no)
+	var sonuc := {"tutar": 0, "nolar": [] as Array[int], "bitti": false}
+	if s.is_empty():
+		return sonuc
+	var n := siparise_verilebilir(s)
+	if n <= 0.0:
+		return sonuc
+	var t := 0.0
+	if s["tip"] == "parca":
+		for parca_no in siparise_uyanlar(s):
+			var p := raf_bul(parca_no)
+			t += p["deger"] * s["carpan"]
+			raf.erase(p)
+			sonuc["nolar"].append(parca_no)
+	else:
+		metaller[s["tur"]] -= n
+		t = n * s["birim"] * s["carpan"]
+	s["verilen"] += n
+	t *= satis_carpani()
+	if s["verilen"] >= s["adet"] - 0.01:
+		sonuc["bitti"] = true
+		t += s["prim"]
+		istatistik["siparis"] += 1
+		siparisler.kaldir(no)
+	sonuc["tutar"] = int(snappedf(t, 10))
+	istatistik["satis"] += sonuc["tutar"]
+	stok_degisti.emit()
+	_para_ekle(sonuc["tutar"])
+	return sonuc
+
+
 func beklenen_ceza() -> int:
 	return 0 if arac == null else arac.dolu_sivilar().size() * int(Veri.ekonomi()["cevre_cezasi_sivi_basina"])
 
 
 ## Aracin su haliyle preslenince edecegi para (bugunku demir fiyatiyla).
 func pres_degeri(k: AracKaydi) -> int:
-	return int(snappedf(k.kalan_kg() * etki("pres", "balya_carpani") * piyasa.fiyat("demir"), 10))
+	return int(snappedf(k.kalan_kg() * etki("pres", "balya_carpani") * piyasa.fiyat("demir") * satis_carpani(), 10))
 
 
 ## Pres isini bitirir: balya uretir, sivi kaldiysa cezayi keser. Sonuc: {kg, ceza, balya}
@@ -489,6 +724,7 @@ func hurdaya_ayir(no: int) -> bool:
 	for metal: String in m:
 		metaller[metal] += float(m[metal])
 	raf.erase(p)
+	istatistik["ayrilan"] += 1
 	stok_degisti.emit()
 	return true
 
@@ -519,19 +755,24 @@ func balya_kg() -> float:
 func kalem_degeri(kalem: String, fiyatlar: Dictionary = {}) -> int:
 	var f := fiyatlar if not fiyatlar.is_empty() else piyasa.fiyatlar()
 	var t := 0.0
+	var prim := satis_carpani()
 	match kalem:
 		"parca":
 			for p in raf:
-				t += snappedf(p["deger"] * etki("isci_satis", "parca_fiyati"), 10)
+				t += snappedf(p["deger"] * etki("isci_satis", "parca_fiyati") * prim, 10)
 		"balya":
 			for b in balyalar:
-				t += snappedf(b["kg"] * b["carpan"] * f["demir"], 10)
+				t += snappedf(b["kg"] * b["carpan"] * f["demir"] * prim, 10)
 		"sivi":
 			for ad: String in sivi_stogu:
 				t += float(sivi_stogu[ad]) * float(Veri.sivilar()[ad]["tl_litre"]) * etki("sivi", "sivi_carpani")
-			t = snappedf(t, 10)
+			t = snappedf(t * prim, 10)
+		"kulce":
+			for m: String in kulceler:
+				t += kulceler[m] * float(Veri.ekonomi()["kulce_kg"][m]) * f[m] * maxf(1.0, etki("firin", "carpan"))
+			t = snappedf(t * prim, 10)
 		_:
-			t = snappedf(metaller[kalem] * f[kalem], 10)
+			t = snappedf(metaller[kalem] * f[kalem] * prim, 10)
 	return int(t)
 
 
@@ -553,6 +794,9 @@ func sat(kalemler: Array[String], fiyatlar: Dictionary = {}) -> int:
 				balyalar.clear()
 			"sivi":
 				sivi_stogu.clear()
+			"kulce":
+				for m: String in kulceler:
+					kulceler[m] = 0
 			_:
 				metaller[k] = 0.0
 	istatistik["satis"] += tutar
@@ -581,7 +825,7 @@ func kapali_gelir(gecen_sn: float) -> int:
 ## Kapaliyken saatte kazanilan: toplama noktasi, isciler ve hat.
 func kapali_saatlik() -> float:
 	var t := 0.0
-	for ad: String in ["toplama", "shredder", "isci_sokum", "isci_pres", "isci_satis"]:
+	for ad: String in ["toplama", "shredder", "firin", "isci_sokum", "isci_pres", "isci_satis"]:
 		t += etki(ad, "tl_saat")
 	return t
 
@@ -597,7 +841,9 @@ func sozluge() -> Dictionary:
 	return {
 		"para": para, "raf": raf.duplicate(true), "balyalar": balyalar.duplicate(true), "metaller": metaller.duplicate(),
 		"sivi": sivi_stogu.duplicate(), "seviyeler": seviyeler.duplicate(), "istatistik": istatistik.duplicate(),
-		"arac": arac.sozluge() if arac != null else null, "piyasa": piyasa.sozluge(), "ilanlar": ilanlar.sozluge(), "hat": hat.duplicate(true), "zar": str(zar.state), "sira": _sira,
+		"arac": arac.sozluge() if arac != null else null, "piyasa": piyasa.sozluge(), "ilanlar": ilanlar.sozluge(), "hat": hat.duplicate(true),
+		"firin": firin.duplicate(), "kulceler": kulceler.duplicate(), "sube": sube_kasa, "bekleyen": bekleyen.map(func(k: AracKaydi) -> Dictionary: return k.sozluge()),
+		"gorevler": gorevler.sozluge(), "siparisler": siparisler.sozluge(), "ihale": ihale.sayac, "album": album.duplicate(), "sehir": sehir, "zar": str(zar.state), "sira": _sira,
 	}
 
 
@@ -629,6 +875,28 @@ func yukle(d: Dictionary) -> void:
 		hat["balya"] = {"kg": float(hb["kg"]), "carpan": float(hb["carpan"]), "renk": hb["renk"], "tohum": int(hb["tohum"])}
 		hat["kalan"] = clampf(float(h.get("kalan", hb["kg"])), 0.0, float(hb["kg"]))
 		hat["besleme"] = clampf(float(h.get("besleme", 0.0)), 0.0, 1.0)
+	var f: Dictionary = d.get("firin", {})
+	firin = {"acik": bool(f.get("acik", true)), "metal": "", "kalan": 0.0}
+	if seviyeler["firin"] > 0 and metaller.has(f.get("metal", "")):
+		firin["metal"] = f["metal"]
+		firin["kalan"] = clampf(float(f.get("kalan", 0.0)), 0.0, etki("firin", "parti_sn"))
+	for m: String in kulceler:
+		kulceler[m] = maxi(0, int(d.get("kulceler", {}).get(m, 0)))
+	sube_kasa = clampf(float(d.get("sube", 0.0)), 0.0, sube_siniri())
+	bekleyen.clear()
+	for b: Dictionary in d.get("bekleyen", []):
+		var bk := AracKaydi.yukle(b)
+		if bk != null:
+			bekleyen.append(bk)
+	album.clear()
+	for r: String in d.get("album", []):
+		if Veri.gorevler()["album"]["araclar"].has(r):
+			album.append(r)
+	sehir = maxi(0, int(d.get("sehir", 0)))
+	ilanlar.aranan = album_eksikleri()
+	gorevler.yukle(d.get("gorevler", {}))
+	siparisler.yukle(d.get("siparisler", {}))
+	ihale.sayac = float(d.get("ihale", 0.0))
 	for a: String in istatistik:
 		istatistik[a] = int(d.get("istatistik", {}).get(a, 0))
 	var k: Variant = d.get("arac")
